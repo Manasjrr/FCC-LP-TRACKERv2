@@ -1,4 +1,4 @@
-const { EmbedBuilder } = require("discord.js");
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, escapeMarkdown } = require("discord.js");
 const { computeGameScore } = require("./ratingUtils");
 const { getChampionName } = require("./championUtils");
 
@@ -13,18 +13,18 @@ const MIN_RECORD_DURATION = 15 * 60; // secondes
 const MIN_GAMES_TO_ANNOUNCE = 50;
 
 const RECORDS = [
-    { key: "kills", emoji: "⚔️", value: (g) => g.kills },
-    { key: "deaths", emoji: "💀", value: (g) => g.deaths },
-    { key: "assists", emoji: "🤝", value: (g) => g.assists },
-    { key: "bestScore", emoji: "🌟", value: (g) => g.score },
-    { key: "worstScore", emoji: "🗑️", value: (g) => g.score, lowest: true },
-    { key: "damage", emoji: "💥", value: (g) => g.damage_to_champions },
-    { key: "vision", emoji: "👁️", value: (g) => g.vision_score },
-    { key: "duration", emoji: "⏱️", value: (g) => g.match_duration },
+    { key: "kills", value: (g) => g.kills },
+    { key: "deaths", value: (g) => g.deaths },
+    { key: "assists", value: (g) => g.assists },
+    { key: "bestScore", value: (g) => g.score },
+    { key: "worstScore", value: (g) => g.score, lowest: true },
+    { key: "damage", value: (g) => g.damage_to_champions },
+    { key: "vision", value: (g) => g.vision_score },
+    { key: "duration", value: (g) => g.match_duration },
 ];
 const STREAKS = [
-    { key: "winStreak", emoji: "🔥", win: 1 },
-    { key: "lossStreak", emoji: "🧊", win: 0 },
+    { key: "winStreak", win: 1 },
+    { key: "lossStreak", win: 0 },
 ];
 
 // ─── Lecture des games ────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ function getGuildGames(guildId, { from = 0, to = Number.MAX_SAFE_INTEGER } = {})
         .join(", ");
 
     const games = global.db.prepare(`
-        SELECT ${gameColumns}, p.riot_id
+        SELECT ${gameColumns}, p.riot_id, p.puuid
         FROM match_history mh
         JOIN players p ON p.id = mh.player_id
         JOIN player_guilds pg ON pg.player_id = p.id
@@ -100,54 +100,76 @@ function findLongestRun(runs, win) {
 
 // ─── Mise en forme ────────────────────────────────────────────────────────────
 function formatValue(key, value, tr) {
-    if (key === "duration") return tr("records.values.duration", { value: Math.floor(value / 60), seconds: String(value % 60).padStart(2, "0") });
-    return tr(`records.values.${key}`, { value: value.toLocaleString(tr.locale) });
+    if (key === "duration") return `${Math.floor(value / 60)} min ${String(value % 60).padStart(2, "0")}`;
+    if (key === "bestScore" || key === "worstScore") return `${value}/100`;
+    return value.toLocaleString(tr.locale);
 }
 
-const formatDate = (ms, tr) => new Date(ms).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris" });
+// "Pseudo#TAG" → "Pseudo"
+const formatPlayer = (riotId) => escapeMarkdown(riotId.split("#")[0]);
+const formatDate = (ms, tr) => new Date(ms).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" });
+const formatGame = (game) => `${getChampionName(game.champion_id)} ${game.kills}/${game.deaths}/${game.assists}`;
 
-function formatGame(game, tr) {
-    return tr("records.game", {
-        champion: getChampionName(game.champion_id),
-        kda: `${game.kills}/${game.deaths}/${game.assists}`,
-        result: tr(game.win ? "records.win" : "records.loss"),
-    });
+// ─── Boutons vers les stats détaillées d'une game ─────────────────────────────
+// Même identifiant que le bouton des notifications (handleDetailedStats).
+// items = [{ label, game }] ; une game présente deux fois n'a qu'un bouton
+// (Discord refuse deux fois le même identifiant dans un message)
+function buildGameButtons(items) {
+    const labels = new Map();
+    for (const { label, game } of items) {
+        const id = `stats|${game.match_id}|${game.puuid}`;
+        labels.set(id, labels.has(id) ? `${labels.get(id)} + ${label}` : label);
+    }
+    const buttons = [...labels].map(([id, label]) =>
+        new ButtonBuilder().setCustomId(id).setLabel(label.slice(0, 80)).setStyle(ButtonStyle.Secondary)
+    );
+    const rows = [];
+    for (let i = 0; i < buttons.length; i += 4) {
+        rows.push(new ActionRowBuilder().addComponents(buttons.slice(i, i + 4)));
+    }
+    return rows;
 }
 
 // ─── /records ─────────────────────────────────────────────────────────────────
-// null si aucune game ne compte encore
-function buildRecordsEmbed(guildId, tr) {
+// → message { embeds, components }, ou null si aucune game ne compte encore
+function buildRecordsMessage(guildId, tr) {
     const games = getGuildGames(guildId);
-    const blocks = [];
+    const lines = [];
+    const buttons = [];
 
     for (const record of RECORDS) {
         const best = findBest(games, record);
         if (!best) continue;
-        blocks.push(
-            `${record.emoji} **${tr(`records.names.${record.key}`)}** · ${formatValue(record.key, best.value, tr)}\n`
-            + `└ **${best.game.riot_id}** · ${formatGame(best.game, tr)} · ${formatDate(best.game.game_creation, tr)}`
-        );
+        const label = tr(`records.names.${record.key}`);
+        lines.push(tr("records.line", {
+            label,
+            value: formatValue(record.key, best.value, tr),
+            player: formatPlayer(best.game.riot_id),
+            game: formatGame(best.game),
+        }));
+        buttons.push({ label, game: best.game });
     }
-    if (!blocks.length) return null;
+    if (!lines.length) return null;
 
     const runs = getRuns(games);
     for (const streak of STREAKS) {
         const run = findLongestRun(runs, streak.win);
         if (!run || run.games.length < 2) continue;
-        blocks.push(
-            `${streak.emoji} **${tr(`records.names.${streak.key}`)}** · ${formatValue(streak.key, run.games.length, tr)}\n`
-            + `└ **${run.riot_id}** · ${tr("records.period", {
-                start: formatDate(run.games[0].game_creation, tr),
-                end: formatDate(run.games.at(-1).game_creation, tr),
-            })}`
-        );
+        lines.push(tr("records.streakLine", {
+            label: tr(`records.names.${streak.key}`),
+            value: run.games.length,
+            player: formatPlayer(run.riot_id),
+            start: formatDate(run.games[0].game_creation, tr),
+            end: formatDate(run.games.at(-1).game_creation, tr),
+        }));
     }
 
-    return new EmbedBuilder()
+    const embed = new EmbedBuilder()
         .setTitle(tr("records.title"))
-        .setColor(0xf1c40f)
-        .setDescription(blocks.join("\n\n"))
-        .setFooter({ text: tr("records.footer", { count: games.length, minutes: MIN_RECORD_DURATION / 60 }) });
+        .setColor(0xc8aa6e)
+        .setDescription(lines.join("\n"))
+        .setFooter({ text: tr("records.footer", { count: games.length }) });
+    return { embeds: [embed], components: buildGameButtons(buttons) };
 }
 
 // ─── Records battus par une game ──────────────────────────────────────────────
@@ -185,27 +207,41 @@ function findBrokenRecords(guildId, matchId, playerIds) {
     return broken;
 }
 
-// null si aucun record n'est tombé
-function buildBrokenRecordsEmbed(guildId, matchId, playerIds, tr) {
+// → message { content, components }, ou null si aucun record n'est tombé
+function buildBrokenRecordsMessage(guildId, matchId, playerIds, tr) {
     const broken = findBrokenRecords(guildId, matchId, playerIds);
     if (!broken.length) return null;
 
-    const blocks = broken.map(({ record, value, game, previousValue, previousHolder }) =>
-        `${record.emoji} **${tr(`records.names.${record.key}`)}** · ${formatValue(record.key, value, tr)}\n`
-        + `└ **${game.riot_id}** · ${formatGame(game, tr)}\n`
-        + `└ ${tr("records.previous", { value: formatValue(record.key, previousValue, tr), player: previousHolder })}`
-    );
+    const lines = broken.map(({ record, value, game, previousValue, previousHolder }) => {
+        const own = previousHolder === game.riot_id;
+        return tr(`records.broken.${record.key}`, {
+            player: `**${formatPlayer(game.riot_id)}**`,
+            value: formatValue(record.key, value, tr),
+            game: formatGame(game),
+        }) + " " + tr(own ? "records.previousOwn" : "records.previous", {
+            value: formatValue(record.key, previousValue, tr),
+            player: formatPlayer(previousHolder),
+        });
+    });
 
-    return new EmbedBuilder()
-        .setTitle(tr("records.broken", { count: broken.length }))
-        .setColor(0xf1c40f)
-        .setDescription(blocks.join("\n\n"));
+    // Un bouton par joueur concerné (même game, stats de chacun)
+    const holders = [...new Map(broken.map((b) => [b.game.player_id, b.game])).values()];
+    return {
+        content: lines.join("\n"),
+        components: buildGameButtons(holders.map((game) => ({
+            label: holders.length > 1 ? tr("records.viewGameOf", { player: game.riot_id.split("#")[0] }) : tr("records.viewGame"),
+            game,
+        }))),
+        allowedMentions: { parse: [] },
+    };
 }
 
 module.exports = {
     getGuildGames,
     isLongEnough,
+    formatPlayer,
     formatGame,
-    buildRecordsEmbed,
-    buildBrokenRecordsEmbed,
+    buildGameButtons,
+    buildRecordsMessage,
+    buildBrokenRecordsMessage,
 };

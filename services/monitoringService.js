@@ -6,7 +6,7 @@ const matchCache = require("../cache/matchCache");
 const timelineCache = require("../cache/timelineCache");
 const { extractMatchStats, extractEarlyDragons, extractLaneDiffs15 } = require("../utils/matchStatsUtils");
 const { isFlexEnabled, isFlexSoloEnabled, getGroupThumbnailStyle } = require("../utils/guildSettings");
-const { buildBrokenRecordsEmbed } = require("../utils/recordsUtils");
+const { buildBrokenRecordsMessage } = require("../utils/recordsUtils");
 const { processNewMatch, planCatchUp, fetchAndCacheTimeline, retryMissingTimelines, syncRiotId } = require("./matchService");
 const { isSameTeamGroup, sortEntriesByRole, buildMatchNotifEmbed, buildGroupMatchNotifEmbed, buildFlexMatchEmbed, buildStatsButtonRows, buildRankChangeEmbed, buildRiotIdChangeEmbed } = require("../embeds/matchEmbed");
 const { getServerPosition } = require("../utils/playerUtils");
@@ -45,9 +45,9 @@ async function sendRankChangeNotification(player, oldRank, newRank, oldLP, newLP
 // Une erreur ici ne doit pas bloquer les autres notifications
 async function sendBrokenRecords(channel, guildId, matchId, playerIds) {
     try {
-        const embed = buildBrokenRecordsEmbed(guildId, matchId, playerIds, getTranslator(guildId));
-        if (!embed) return;
-        await channel.send({ embeds: [embed] });
+        const message = buildBrokenRecordsMessage(guildId, matchId, playerIds, getTranslator(guildId));
+        if (!message) return;
+        await channel.send(message);
         logger.info("MONITOR", `Record battu annoncé pour ${matchId}`, { guild: guildId });
     } catch (error) {
         logger.error("MONITOR", `Erreur annonce record pour ${matchId}`, { guild: guildId, error: error.message });

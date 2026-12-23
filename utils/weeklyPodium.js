@@ -1,5 +1,5 @@
 const { EmbedBuilder } = require("discord.js");
-const { getGuildGames, isLongEnough, formatGame } = require("./recordsUtils");
+const { getGuildGames, isLongEnough, formatPlayer, formatGame, buildGameButtons } = require("./recordsUtils");
 
 // ─── Podium de la semaine (au-dessus du récap du vendredi) ───────────────────
 
@@ -50,46 +50,55 @@ function getBestDuo(games) {
 }
 
 // playerStats : stats déjà calculées par le récap (LP nets, nombre de games)
+// → { embed, components (boutons vers les games) }
 // null si un seul joueur a joué (le podium n'aurait que lui)
-function buildWeeklyPodiumEmbed(guildId, playerStats, weekStart, weekEnd, tr) {
+function buildWeeklyPodium(guildId, playerStats, weekStart, weekEnd, tr) {
     const allGames = getGuildGames(guildId, { from: weekStart.getTime(), to: weekEnd.getTime() });
     if (new Set(allGames.map((g) => g.player_id)).size < 2) return null;
 
     const games = allGames.filter(isLongEnough);
     const scored = games.filter((g) => g.score != null);
     const lines = [];
+    const buttons = [];
+    const addLine = (key, vars) => lines.push(`**${tr(`podium.${key}.label`)}**${tr("podium.colon")}${tr(`podium.${key}.text`, vars)}`);
+    const addGame = (key, game, outcome = "") => {
+        addLine(key, { player: formatPlayer(game.riot_id), game: formatGame(game), score: game.score, outcome });
+        buttons.push({ label: tr(`podium.${key}.label`), game });
+    };
 
     const mvp = getMvp(scored);
-    if (mvp) lines.push(tr("podium.mvp", { player: mvp.riot_id, score: Math.round(mvp.average), count: mvp.games }));
+    if (mvp) addLine("mvp", { player: formatPlayer(mvp.riot_id), score: Math.round(mvp.average), count: mvp.games });
 
+    // "perdue quand même" / "gagnée quand même" : seulement si le résultat surprend
     const best = maxBy(scored, (g) => g.score);
-    if (best) lines.push(tr("podium.bestGame", { player: best.riot_id, game: formatGame(best, tr), score: best.score }));
-
+    if (best) addGame("bestGame", best, best.win ? "" : tr("podium.lostAnyway"));
     const worst = maxBy(scored, (g) => -g.score);
-    if (worst && worst !== best) lines.push(tr("podium.worstGame", { player: worst.riot_id, game: formatGame(worst, tr), score: worst.score }));
-
-    const rankChange = (p) => (p.week_start_rank !== p.week_end_rank ? ` (${p.week_start_rank} → ${p.week_end_rank})` : "");
-    const climb = maxBy(playerStats.filter((p) => p.total_lp_change > 0), (p) => p.total_lp_change);
-    if (climb) lines.push(tr("podium.climb", { player: climb.riot_id, lp: climb.total_lp_change, rank: rankChange(climb) }));
-
-    const fall = maxBy(playerStats.filter((p) => p.total_lp_change < 0), (p) => -p.total_lp_change);
-    if (fall) lines.push(tr("podium.fall", { player: fall.riot_id, lp: -fall.total_lp_change, rank: rankChange(fall) }));
-
+    if (worst && worst !== best) addGame("worstGame", worst, worst.win ? tr("podium.wonAnyway") : "");
     const deaths = maxBy(games, (g) => g.deaths);
-    if (deaths) lines.push(tr("podium.deaths", { player: deaths.riot_id, game: formatGame(deaths, tr) }));
+    if (deaths) addGame("deaths", deaths);
+
+    // "PLATINUM IV" → "Platinum IV"
+    const rankName = (rank) => rank.replace(/^\w+/, (tier) => tier[0] + tier.slice(1).toLowerCase());
+    const rankChange = (p) => (p.week_start_rank !== p.week_end_rank
+        ? tr("podium.rankChange", { from: rankName(p.week_start_rank), to: rankName(p.week_end_rank) }) : "");
+    const climb = maxBy(playerStats.filter((p) => p.total_lp_change > 0), (p) => p.total_lp_change);
+    if (climb) addLine("climb", { player: formatPlayer(climb.riot_id), lp: climb.total_lp_change, rank: rankChange(climb) });
+    const fall = maxBy(playerStats.filter((p) => p.total_lp_change < 0), (p) => -p.total_lp_change);
+    if (fall) addLine("fall", { player: formatPlayer(fall.riot_id), lp: -fall.total_lp_change, rank: rankChange(fall) });
 
     const duo = getBestDuo(games);
-    if (duo) lines.push(tr("podium.duo", { players: duo.players.join(" + "), wins: duo.wins, losses: duo.losses }));
+    if (duo) addLine("duo", { a: formatPlayer(duo.players[0]), b: formatPlayer(duo.players[1]), wins: duo.wins, losses: duo.losses });
 
     const counts = new Map();
     for (const game of allGames) counts.set(game.riot_id, (counts.get(game.riot_id) ?? 0) + 1);
     const [player, count] = maxBy([...counts], ([, n]) => n);
-    lines.push(tr("podium.mostGames", { player, count }));
+    addLine("mostGames", { player: formatPlayer(player), count });
 
-    return new EmbedBuilder()
+    const embed = new EmbedBuilder()
         .setTitle(tr("podium.title"))
-        .setColor(0xf1c40f)
+        .setColor(0xc8aa6e)
         .setDescription(lines.join("\n"));
+    return { embed, components: buildGameButtons(buttons) };
 }
 
-module.exports = { buildWeeklyPodiumEmbed };
+module.exports = { buildWeeklyPodium };

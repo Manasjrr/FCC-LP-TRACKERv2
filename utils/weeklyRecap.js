@@ -3,7 +3,7 @@ const { getRankEmoji, getRankOrder } = require('./rankUtils');
 const logger = require('./loggers');
 const { computePlayerRating } = require('./ratingUtils');
 const { getTranslator } = require('./i18n');
-const { buildWeeklyPodiumEmbed } = require('./weeklyPodium');
+const { buildWeeklyPodium } = require('./weeklyPodium');
 
 // ─── Note de la semaine d'un joueur ───────────────────────────────────────────
 // Note en fin de semaine + évolution depuis le début de la semaine
@@ -293,11 +293,15 @@ async function sendWeeklyRecap(client) {
 
             const tr = getTranslator(guild_id);
             const embeds = [createWeeklyRecapEmbed(playerStats, weekStart, weekEnd, tr)];
+            let components = [];
 
             // Podium au-dessus du récap ; une erreur ici ne doit pas bloquer le récap
             try {
-                const podium = buildWeeklyPodiumEmbed(guild_id, playerStats, weekStart, weekEnd, tr);
-                if (podium) embeds.unshift(podium);
+                const podium = buildWeeklyPodium(guild_id, playerStats, weekStart, weekEnd, tr);
+                if (podium) {
+                    embeds.unshift(podium.embed);
+                    components = podium.components;
+                }
             } catch (error) {
                 logger.error('RECAP', `Erreur podium pour ${guild_id}`, { error: error.message });
             }
@@ -341,7 +345,7 @@ async function sendWeeklyRecap(client) {
             }
 
             if (targetChannel) {
-                await targetChannel.send({ embeds });
+                await targetChannel.send({ embeds, components });
                 logger.success('RECAP', `Récap envoyé sur ${discordGuild.name} (#${targetChannel.name})`);
             } else {
                 logger.warn('RECAP', `Pas de canal disponible sur ${discordGuild.name}`);
