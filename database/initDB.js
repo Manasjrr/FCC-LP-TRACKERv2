@@ -277,6 +277,18 @@ function runMigrations(db) {
             PRIMARY KEY (day, endpoint)
         )
     `).run();
+
+    // Migration 10 — Bilans de l'année envoyés (un par serveur et par an)
+    // ranks : rangs au moment de l'envoi, en JSON { "<player_id>": { rank, lp } }
+    db.prepare(`
+        CREATE TABLE IF NOT EXISTS year_recaps (
+            guild_id TEXT    NOT NULL,
+            year     INTEGER NOT NULL,
+            sent_at  INTEGER NOT NULL,
+            ranks    TEXT    NOT NULL,
+            PRIMARY KEY (guild_id, year)
+        )
+    `).run();
 }
 
 module.exports = { initDB };

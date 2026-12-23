@@ -32,7 +32,7 @@ const CHAMPION_NAMES = {
     360: "Samira", 113: "Sejuani", 235: "Senna", 147: "Seraphine",
     875: "Sett", 35: "Shaco", 98: "Shen", 102: "Shyvana",
     27: "Singed", 14: "Sion", 15: "Sivir", 72: "Skarner",
-    903: "Smolder", 37: "Sona", 16: "Soraka", 50: "Swain",
+    901: "Smolder", 37: "Sona", 16: "Soraka", 50: "Swain",
     517: "Sylas", 134: "Syndra", 223: "Tahm Kench", 163: "Taliyah",
     91: "Talon", 44: "Taric", 17: "Teemo", 412: "Thresh",
     18: "Tristana", 48: "Trundle", 23: "Tryndamere", 4: "Twisted Fate",
@@ -44,6 +44,7 @@ const CHAMPION_NAMES = {
     83: "Yorick", 350: "Yuumi", 154: "Zac", 238: "Zed",
     221: "Zeri", 115: "Ziggs", 26: "Zilean", 142: "Zoe",
     143: "Zyra", 804: "Yunara", 904: "Zaahen",
+    800: "Mel", 805: "Locke",
 };
 
 const CHAMPION_IDS = Object.fromEntries(
@@ -72,9 +73,30 @@ function getChampionIdByName(championName) {
     return CHAMPION_IDS[championName] ?? CHAMPION_IDS_NORMALIZED[normalizeChampionName(championName)] ?? null;
 }
 
-function getChampionIconUrl(championName, patchVersion) {
-    if (!championName) return null;
-    return `https://ddragon.leagueoflegends.com/cdn/${patchVersion}/img/champion/${championName}.png`;
+// Nom technique utilisé par les images Data Dragon. Les games enregistrées ont
+// parfois le nom affiché ("Vel'Koz") ou une autre casse ("FiddleSticks").
+const CHAMPION_KEYS = {
+    BelVeth: "Belveth", ChoGath: "Chogath", FiddleSticks: "Fiddlesticks", KaiSa: "Kaisa",
+    KhaZix: "Khazix", LeBlanc: "Leblanc", NunuWillump: "Nunu", RenataGlasc: "Renata",
+    VelKoz: "Velkoz", Wukong: "MonkeyKing",
+};
+
+function getChampionKey(championName) {
+    const key = championName.replace(/[^A-Za-z0-9]/g, "");
+    return CHAMPION_KEYS[key] ?? key;
 }
 
-module.exports = { getChampionName, getChampionIdByName, getChampionIconUrl };
+// Splash art recadré par Riot : champion au centre de l'image
+function getCenteredSplashUrl(championName) {
+    const key = getChampionKey(championName);
+    // Seul ce fichier garde l'ancienne casse
+    const file = key === "Fiddlesticks" ? "FiddleSticks" : key;
+    return `https://ddragon.leagueoflegends.com/cdn/img/champion/centered/${file}_0.jpg`;
+}
+
+function getChampionIconUrl(championName, patchVersion) {
+    if (!championName) return null;
+    return `https://ddragon.leagueoflegends.com/cdn/${patchVersion}/img/champion/${getChampionKey(championName)}.png`;
+}
+
+module.exports = { getChampionKey, getCenteredSplashUrl, getChampionName, getChampionIdByName, getChampionIconUrl };

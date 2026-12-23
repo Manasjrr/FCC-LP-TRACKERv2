@@ -4,6 +4,7 @@ const logger = require('./loggers');
 const { computePlayerRating } = require('./ratingUtils');
 const { getTranslator } = require('./i18n');
 const { buildWeeklyPodium } = require('./weeklyPodium');
+const { findRecapChannel } = require('./recapChannel');
 
 // ─── Note de la semaine d'un joueur ───────────────────────────────────────────
 // Note en fin de semaine + évolution depuis le début de la semaine
@@ -313,36 +314,7 @@ async function sendWeeklyRecap(client) {
                 continue;
             }
 
-            const channelUsage = global.db.prepare(`
-                SELECT channel_id, COUNT(*) AS usage_count
-                FROM player_guilds
-                WHERE guild_id = ? AND active = 1 AND channel_id IS NOT NULL
-                GROUP BY channel_id
-                ORDER BY usage_count DESC
-            `).all(guild_id);
-
-            let targetChannel = null;
-
-            for (const { channel_id } of channelUsage) {
-                const ch = discordGuild.channels.cache.get(channel_id);
-                if (ch?.permissionsFor(discordGuild.members.me)?.has(['SendMessages', 'EmbedLinks'])) {
-                    targetChannel = ch;
-                    break;
-                }
-            }
-
-            // Fallback si aucun canal de monitoring trouvé
-            if (!targetChannel) {
-                const fallbackNames = ['lol', 'league', 'league-of-legends', 'gaming', 'general', 'général', 'main'];
-                targetChannel = discordGuild.channels.cache.find(ch =>
-                    ch.type === 0
-                    && fallbackNames.includes(ch.name.toLowerCase())
-                    && ch.permissionsFor(discordGuild.members.me)?.has(['SendMessages', 'EmbedLinks'])
-                ) ?? discordGuild.channels.cache.find(ch =>
-                    ch.type === 0
-                    && ch.permissionsFor(discordGuild.members.me)?.has(['SendMessages', 'EmbedLinks'])
-                ) ?? null;
-            }
+            const targetChannel = findRecapChannel(discordGuild);
 
             if (targetChannel) {
                 await targetChannel.send({ embeds, components });

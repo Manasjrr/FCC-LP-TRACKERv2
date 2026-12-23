@@ -1069,6 +1069,7 @@ module.exports = {
     checkAllPlayers,
     getPatchVersion,
     updatePatchVersion,
+    sendMessageWithFiles,
     // utilisé par scripts/testFlexNotif.js (fausse notification sur le serveur de test)
     sendPendingFlexNotifications,
 };

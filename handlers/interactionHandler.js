@@ -14,6 +14,7 @@ const matchCache = require("../cache/matchCache");
 const timelineCache = require("../cache/timelineCache");
 const { getTranslator } = require("../utils/i18n");
 const { sendFileViaAxios } = require("../utils/sendFile");
+const { handleYearButton } = require("../utils/yearRecap");
 const logger = require("../utils/loggers");
 
 // ─── Router principal ─────────────────────────────────────────────────────────
@@ -97,6 +98,11 @@ async function handleButton(interaction) {
         // Stats détaillées
         if (customId.startsWith("stats|")) {
             return await handleDetailedStats(interaction, tr);
+        }
+
+        // Bilan de l'année : affiche d'un joueur
+        if (customId.startsWith("bilan|") || customId.startsWith("bilan_share|")) {
+            return await handleYearButton(interaction);
         }
 
         // Partager stats

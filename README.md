@@ -30,6 +30,7 @@
 - 📈 **LP progression graph** — visual chart of LP gains and losses over time
 - 🏆 **Weekly recap** — automated summary posted every **Friday at 6:00 PM (Paris time)**, with each player's rating and its weekly evolution
 - 👑 **Weekly podium** — posted above the recap: MVP, best and worst game, biggest climb and fall, most deaths, best duo, most games
+- 🎆 **Year in review** — posted automatically on **December 31st at 6:00 PM (Paris time)**: server totals, one title per player, and a button per player opening their poster of the year
 - 🏅 **Server records** — `/records` lists the all-time records (kills, deaths, ratings, damage, streaks...), and the bot announces it when one is broken
 - ➕ **Player management** — add, remove and list tracked accounts per server
 - 🌐 **Multilingual** — English by default on every new server, switch to French (or any added language) with `/language` (see [Languages](#languages))
@@ -221,7 +222,7 @@ FCC-LP-TRACKERv2/
 ├── logs/             # Log files: one per day, errors.log, api.log (auto-generated, never committed)
 │
 ├── assets/
-│   └── fonts/        # Arimo font (SIL OFL) used for every generated image
+│   └── fonts/        # Arimo and Anton fonts (SIL OFL) used for the generated images
 │
 ├── cache/
 │   ├── ttlCache.js       # Bounded in-memory cache (expiration + max size, LRU)

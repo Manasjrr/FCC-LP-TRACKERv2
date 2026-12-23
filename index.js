@@ -10,6 +10,7 @@ const { loadCommands, deployCommands, deployToSingleGuild } = require("./handler
 const { handleInteraction } = require("./handlers/interactionHandler");
 const { checkAllPlayers } = require("./services/monitoringService");
 const { sendWeeklyRecap } = require("./utils/weeklyRecap");
+const { sendDueYearRecaps } = require("./utils/yearRecap");
 const { reportApiUsage, TIMEZONE: API_USAGE_TIMEZONE } = require("./utils/apiUsage");
 
 // ─── Vérification des variables d'environnement ───────────────────────────────
@@ -85,6 +86,11 @@ client.once("ready", async () => {
     cron.schedule("0 18 * * 5", () => sendWeeklyRecap(client), {
         timezone: "Europe/Paris",
     });
+
+    // Bilan de l'année (31 décembre 18h00, Paris). Un seul envoi par serveur : les
+    // heures suivantes et le démarrage (jusqu'au 3 janvier) ne servent qu'au rattrapage
+    cron.schedule("0 18-23 31 12 *", () => sendDueYearRecaps(client), { timezone: "Europe/Paris" });
+    sendDueYearRecaps(client);
 
     // Bilan quotidien des appels API dans logs/api.log (minuit, Paris) ;
     // au démarrage : journées terminées pendant que le bot était éteint

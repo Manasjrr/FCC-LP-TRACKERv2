@@ -12,6 +12,7 @@ const FONTS_DIR = path.join(__dirname, "..", "assets", "fonts");
 try {
     registerFont(path.join(FONTS_DIR, "Arimo-Regular.ttf"), { family: "Arimo" });
     registerFont(path.join(FONTS_DIR, "Arimo-Bold.ttf"), { family: "Arimo", weight: "bold" });
+    registerFont(path.join(FONTS_DIR, "Anton-Regular.ttf"), { family: "Anton" }); // gros titres du bilan de l'année
 } catch (error) {
-    logger.error("CANVAS", `Échec chargement de la police Arimo`, { error: error.message });
+    logger.error("CANVAS", `Échec chargement des polices`, { error: error.message });
 }

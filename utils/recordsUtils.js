@@ -285,6 +285,7 @@ function buildBrokenRecordsMessage(guildId, matchId, playerIds, tr) {
 module.exports = {
     getGuildGames,
     isLongEnough,
+    getRuns,
     formatGame,
     buildGameButtons,
     buildRecordsMessage,
