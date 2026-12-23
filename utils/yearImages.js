@@ -19,6 +19,8 @@ const COLORS = {
     text: "#f2f3f5",
     muted: "#a3a9b5",
     gold: "#f1c40f",
+    up: "#2ecc71",
+    down: "#e74c3c",
 };
 
 // Le canvas n'a pas toujours les espaces insécables (séparateur de milliers en français)
@@ -79,6 +81,10 @@ function formatDuration(seconds, tr) {
     if (hours > 0 && hours < 10) return tr("year.hoursMinutes", { hours, minutes: String(Math.floor((seconds % 3600) / 60)).padStart(2, "0") });
     return hours ? tr("year.hours", { count: hours.toLocaleString(tr.locale) }) : tr("year.minutes", { count: Math.floor(seconds / 60) });
 }
+
+// 372 → "+372 LP"
+const formatLpDiff = (diff, tr) => `${diff > 0 ? "+" : diff < 0 ? "-" : ""}${Math.abs(diff).toLocaleString(tr.locale)} LP`;
+const lpColor = (diff) => (diff > 0 ? COLORS.up : diff < 0 ? COLORS.down : COLORS.muted);
 
 const formatDay = (date, tr) => new Date(date).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" });
 
@@ -144,7 +150,10 @@ async function buildServerImage({ players, guildName, year, tr, patchVersion }) 
         const lines = wrap(ctx, text, maxWidth);
         const top = y + (lines.length > 1 ? 42 : 53); // bloc centré en hauteur
         drawText(ctx, tr(`year.titles.${key}.name`), textX, top, { font: `bold 28px ${TEXT}`, color: COLORS.gold, maxWidth });
-        drawText(ctx, player.name, textX, top + 29, { font: `bold 21px ${TEXT}`, maxWidth });
+        const nameWidth = drawText(ctx, player.name, textX, top + 29, { font: `bold 21px ${TEXT}`, maxWidth: maxWidth - 100 });
+        if (player.lpDiff != null) {
+            drawText(ctx, formatLpDiff(player.lpDiff, tr), textX + nameWidth + 12, top + 29, { font: `bold 19px ${TEXT}`, color: lpColor(player.lpDiff), maxWidth: 100 });
+        }
         lines.forEach((line, j) => drawText(ctx, line, textX, top + 55 + j * 23, { font: `18px ${TEXT}`, color: COLORS.muted, maxWidth }));
     });
 
@@ -161,22 +170,11 @@ function formatRank({ rank, lp }, withLp = true) {
     return `${name}${division && !isApex ? ` ${division}` : ""}${withLp ? ` ${lp} LP` : ""}`;
 }
 
-// → ["Master 0 LP", "pic à 317 LP le 16/11 · parti de Diamond IV"]
-function formatRankLine({ current, peak, start }, tr) {
-    if (!current) return [tr("year.unranked"), ""];
+// Pic de l'année, sauf si le rang actuel est déjà le meilleur
+function formatPeak({ current, peak }, tr) {
     const score = (r) => getRankOrder(r.rank, r.lp).totalScore;
-    const parts = [];
-    if (peak && score(peak) > score(current)) {
-        // Même rang qu'aujourd'hui : seuls les LP sont répétés
-        const sameRank = formatRank(peak, false) === formatRank(current, false);
-        parts.push(tr("year.peak", { rank: sameRank ? `${peak.lp} LP` : formatRank(peak), date: formatDay(peak.date, tr) }));
-    } else {
-        parts.push(tr("year.atPeak"));
-    }
-    if (start && formatRank(start, false) !== formatRank(current, false)) {
-        parts.push(tr("year.startedFrom", { rank: formatRank(start, false) }));
-    }
-    return [formatRank(current), parts.join(" · ")];
+    if (!peak || score(peak) <= score(current)) return tr("year.atPeak");
+    return tr("year.peak", { rank: formatRank(peak), date: formatDay(peak.date, tr) });
 }
 
 async function loadSplash(championKey) {
@@ -185,7 +183,7 @@ async function loadSplash(championKey) {
 }
 
 async function buildPosterImage({ player, guildName, year, tr, patchVersion }) {
-    const H = 1100;
+    const H = 1134;
     const PAD = 50;
     const SPLASH_H = 760;
     const COL_W = (W - 2 * PAD) / 3;
@@ -231,14 +229,28 @@ async function buildPosterImage({ player, guildName, year, tr, patchVersion }) {
     }
     drawText(ctx, player.name, PAD - 3, 540, { font: `${size}px ${DISPLAY}`, maxWidth: W - 2 * PAD });
 
-    const [rank, details] = formatRankLine(player, tr);
-    const rankWidth = drawText(ctx, rank, PAD, 598, { font: `bold 34px ${TEXT}`, color: COLORS.gold });
-    if (details) drawText(ctx, details, PAD + rankWidth + 16, 598, { font: `bold 25px ${TEXT}`, maxWidth: W - 2 * PAD - rankWidth - 16 });
+    // Rang de départ → rang d'arrivée, total de LP à droite, pic en dessous
+    let ranksWidth = W - 2 * PAD;
+    if (player.lpDiff != null) {
+        ranksWidth -= 24 + drawText(ctx, formatLpDiff(player.lpDiff, tr), W - PAD, 632, {
+            font: `64px ${DISPLAY}`, color: lpColor(player.lpDiff), align: "right",
+        });
+    }
+    if (player.current) {
+        const ranks = [player.start, player.current].filter(Boolean).map((r) => formatRank(r)).join(" → ");
+        let rankSize = 34;
+        do ctx.font = `bold ${rankSize}px ${TEXT}`;
+        while (ctx.measureText(ranks).width > ranksWidth && --rankSize > 24);
+        drawText(ctx, ranks, PAD, 598, { font: `bold ${rankSize}px ${TEXT}`, color: COLORS.gold, maxWidth: ranksWidth });
+        drawText(ctx, formatPeak(player, tr), PAD, 633, { font: `bold 23px ${TEXT}`, maxWidth: ranksWidth });
+    } else {
+        drawText(ctx, tr("year.unranked"), PAD, 598, { font: `bold 34px ${TEXT}`, color: COLORS.gold });
+    }
     ctx.shadowColor = "transparent";
     ctx.shadowBlur = 0;
 
     ctx.fillStyle = COLORS.gold;
-    ctx.fillRect(PAD, 632, W - 2 * PAD, 4);
+    ctx.fillRect(PAD, 662, W - 2 * PAD, 4);
 
     const number = (n) => n.toLocaleString(tr.locale);
     const percent = (wins, games) => tr("year.percent", { value: Math.round((wins / games) * 100) });
@@ -251,18 +263,18 @@ async function buildPosterImage({ player, guildName, year, tr, patchVersion }) {
         [formatDuration(player.dead, tr), "dead"],
     ].forEach(([value, key], i) => {
         const x = PAD + (i % 3) * COL_W;
-        const y = 738 + Math.floor(i / 3) * 131;
+        const y = 772 + Math.floor(i / 3) * 131;
         drawText(ctx, value, x, y, { font: `72px ${DISPLAY}`, maxWidth: COL_W - 20 });
         drawText(ctx, tr(`year.labels.${key}`), x, y + 30, { font: `21px ${TEXT}`, color: COLORS.muted, maxWidth: COL_W - 20 });
     });
 
     top.forEach((champion, i) => {
         const x = PAD + i * COL_W;
-        drawIcon(ctx, icons[i], champion.name, x, 936, 80, 12);
+        drawIcon(ctx, icons[i], champion.name, x, 970, 80, 12);
         const maxWidth = COL_W - 80 - 24;
-        drawText(ctx, champion.name, x + 94, 960, { font: `bold 24px ${TEXT}`, maxWidth });
-        drawText(ctx, tr("year.championGames", { count: champion.games }), x + 94, 987, { font: `20px ${TEXT}`, color: COLORS.muted, maxWidth });
-        drawText(ctx, tr("year.championWins", { percent: percent(champion.wins, champion.games) }), x + 94, 1012, { font: `20px ${TEXT}`, color: COLORS.muted, maxWidth });
+        drawText(ctx, champion.name, x + 94, 994, { font: `bold 24px ${TEXT}`, maxWidth });
+        drawText(ctx, tr("year.championGames", { count: champion.games }), x + 94, 1021, { font: `20px ${TEXT}`, color: COLORS.muted, maxWidth });
+        drawText(ctx, tr("year.championWins", { percent: percent(champion.wins, champion.games) }), x + 94, 1046, { font: `20px ${TEXT}`, color: COLORS.muted, maxWidth });
     });
 
     drawText(ctx, formatSince([player], tr), PAD, H - 30, { font: `18px ${TEXT}`, color: COLORS.muted });

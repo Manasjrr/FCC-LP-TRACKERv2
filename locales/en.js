@@ -540,9 +540,8 @@ module.exports = {
         minutes: "{count} min",
         percent: "{value}%",
         unranked: "Unranked",
-        peak: "peaked at {rank} on {date}",
-        atPeak: "best rank of the year",
-        startedFrom: "started from {rank}",
+        peak: "Peak: {rank} on {date}",
+        atPeak: "Best rank of the year",
         championGames: ({ count }) => `${count} ${plural(count, "game", "games")}`,
         championWins: "{percent} won",
         labels: {

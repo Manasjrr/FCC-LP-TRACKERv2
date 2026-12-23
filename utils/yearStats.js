@@ -66,6 +66,11 @@ function buildPlayerStats(games, from, to, rank) {
     const current = rank ?? (last ? { rank: last.rank_after, lp: last.lp_after ?? 0 } : null);
     const peakGame = maxBy(games.filter((g) => isRanked(g.rank_after)), (g) => getRankOrder(g.rank_after, g.lp_after ?? 0).totalScore);
     const first = games.find((g) => isRanked(g.rank_before));
+    const start = first ? { rank: first.rank_before, lp: first.lp_before ?? 0 } : null;
+    // LP de l'année : écart entre les deux rangs (une division = 100 LP), et non la
+    // somme des games, qui ignore les LP perdus par inactivité
+    const lpScore = (r) => getRankOrder(r.rank, r.lp).totalScore;
+    const lpDiff = start && current ? lpScore(current) - lpScore(start) : null;
 
     // Plus longue pause entre deux games
     let pause = { days: 0, gamesAfter: 0 };
@@ -96,7 +101,8 @@ function buildPlayerStats(games, from, to, rank) {
         lostCarry: maxBy(games.filter((g) => !g.win && isLongEnough(g)), (g) => g.kills),
         firstGame: games[0].game_creation,
         current,
-        start: first ? { rank: first.rank_before, lp: first.lp_before ?? 0 } : null,
+        start,
+        lpDiff,
         peak: peakGame ? { rank: peakGame.rank_after, lp: peakGame.lp_after ?? 0, date: peakGame.game_creation } : null,
         pause,
         hour,
