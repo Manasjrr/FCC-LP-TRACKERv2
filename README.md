@@ -259,6 +259,7 @@ FCC-LP-TRACKERv2/
 │   └── interactionHandler.js  # Central router for commands, buttons, and modals
 │
 ├── scripts/
+│   ├── backupDb.js            # Verified database backup, keeps the last 7 (run nightly by cron)
 │   ├── backfillMatchStats.js  # One-off backfill of detailed / timeline stats for older games
 │   └── testFlexNotif.js       # Sends a fake Flex notification on a test server
 │
