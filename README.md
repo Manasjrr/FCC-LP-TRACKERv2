@@ -103,7 +103,7 @@ All weights, targets and tiers are configured in [`utils/ratingUtils.js`](utils/
 | `/help` | Show the commands documentation |
 | `/language [language]` | Change the bot language on the server, or show the current one *(changing it: Admin and Owner only)* |
 | `/clear [count] [channel]` | Delete messages in a channel *(Admin and Owner only)* |
-| `/flex [enabled] [thumbnail]` | Enable / disable Flex game notifications, choose the group thumbnail (animated GIF or mosaic), or show the current settings *(Admin and Owner only)* |
+| `/flex [enabled] [solo] [thumbnail]` | Enable / disable Flex game notifications, ignore games played by only one tracked player of the server (`solo: false`), choose the group thumbnail (animated GIF or mosaic), or show the current settings *(Admin and Owner only)* |
 | `/forcerecap` | Force the weekly recap *(Owner only)* |
 
 The `player` options support autocompletion with the players tracked on the server.

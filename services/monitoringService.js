@@ -5,8 +5,8 @@ const { getRecentMatchIds, getMatch, getTimeline, getFlexData, getActiveGame } =
 const matchCache = require("../cache/matchCache");
 const timelineCache = require("../cache/timelineCache");
 const { extractMatchStats, extractEarlyDragons, extractLaneDiffs15 } = require("../utils/matchStatsUtils");
-const { isFlexEnabled, getGroupThumbnailStyle } = require("../utils/guildSettings");
-const { processNewMatch, fetchAndCacheTimeline, retryMissingTimelines, syncRiotId } = require("./matchService");
+const { isFlexEnabled, isFlexSoloEnabled, getGroupThumbnailStyle } = require("../utils/guildSettings");
+const { processNewMatch, planCatchUp, fetchAndCacheTimeline, retryMissingTimelines, syncRiotId } = require("./matchService");
 const { isSameTeamGroup, sortEntriesByRole, buildMatchNotifEmbed, buildGroupMatchNotifEmbed, buildFlexMatchEmbed, buildStatsButtonRows, buildRankChangeEmbed, buildRiotIdChangeEmbed } = require("../embeds/matchEmbed");
 const { getServerPosition } = require("../utils/playerUtils");
 const { computeGameScore } = require("../utils/ratingUtils");
@@ -82,6 +82,9 @@ async function processSoloQMatches(player, guildEntries, newMatchIds, { pendingN
 
     let currentPlayer = player;
 
+    // Plusieurs games d'un coup : LP réels répartis sur toutes (voir planCatchUp)
+    const plan = await planCatchUp(player, newMatchIds);
+
     for (const [index, matchId] of newMatchIds.entries()) {
         const isLatest = index === newMatchIds.length - 1;
 
@@ -91,7 +94,7 @@ async function processSoloQMatches(player, guildEntries, newMatchIds, { pendingN
             positionsBefore[guildEntry.guild_id] = getServerPosition(currentPlayer.riot_id, guildEntry.guild_id);
         }
 
-        const result = await processNewMatch(currentPlayer, matchId, isLatest);
+        const result = await processNewMatch(currentPlayer, matchId, isLatest, plan);
         currentPlayer = global.db.prepare(`SELECT * FROM players WHERE id = ?`).get(player.id);
 
         // Changement de pseudo : annoncé dans chaque salon qui suit le joueur
@@ -309,6 +312,17 @@ function collectFlexNotification(player, flexGuildEntries, matchId, matchInfo, p
     for (const guildEntry of flexGuildEntries) {
         if (endedBeforeTracking(matchInfo, guildEntry)) continue;
 
+        // /flex solo: false → Flex ignorée si aucun autre joueur suivi du serveur n'y a joué
+        // (compté sur les 10 joueurs de la game : pas besoin d'attendre leur vérification)
+        if (!isFlexSoloEnabled(guildEntry.guild_id)) {
+            const tracked = getTrackedPlayersInMatch(matchInfo, guildEntry.guild_id)
+                .filter((p) => !endedBeforeTracking(matchInfo, p));
+            if (tracked.length < 2) {
+                logger.info("MONITOR", `Flex ${matchId} ignorée : ${player.riot_id} est le seul joueur suivi`, { guild: guildEntry.guild_id });
+                continue;
+            }
+        }
+
         const key = `${guildEntry.channel_id}|${matchId}`;
         if (!pendingFlexNotifications.has(key)) {
             pendingFlexNotifications.set(key, {
@@ -446,7 +460,7 @@ async function sendPendingFlexNotifications(client, pendingFlexNotifications) {
 function getTrackedPlayersInMatch(match, guildId) {
     const puuids = match.participants.map((p) => p.puuid);
     const rows = global.db.prepare(`
-        SELECT p.id, p.riot_id, p.puuid FROM players p
+        SELECT p.id, p.riot_id, p.puuid, pg.tracked_since FROM players p
         JOIN player_guilds pg ON pg.player_id = p.id
         WHERE pg.guild_id = ? AND pg.active = 1
           AND p.puuid IN (${puuids.map(() => "?").join(",")})

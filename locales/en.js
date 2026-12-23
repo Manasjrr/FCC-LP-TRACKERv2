@@ -48,6 +48,7 @@ module.exports = {
             description: "Flex notification settings (admins only)",
             options: {
                 enabled: { description: "true = post Flex games, false = stop posting them" },
+                solo: { description: "false = ignore Flex games played by only one tracked player of the server" },
                 thumbnail: {
                     description: "Thumbnail for games with 3+ tracked players / face-offs",
                     choices: {
@@ -66,6 +67,12 @@ module.exports = {
         },
         forcerecap: {
             description: "Force the weekly recap (OWNER ONLY)",
+        },
+        cle: {
+            description: "Replace the Riot API key, without restarting (OWNER ONLY)",
+            options: {
+                cle: { description: "New key (RGAPI-…)" },
+            },
         },
         help: {
             description: "Show the documentation and the list of available commands",
@@ -216,15 +223,20 @@ module.exports = {
         },
         enabled: "Flex notifications **enabled**",
         disabled: "Flex notifications **disabled**",
+        soloEnabled: "Flex games with a single tracked player **posted**",
+        soloDisabled: "Flex games with a single tracked player **ignored**",
         thumbnailChanged: "thumbnail: **{label}**",
         title: "⚙️ Flex notifications",
         currentSettings: "Current server settings:",
         flexGames: "Flex games",
         notified: "✅ Posted *(not counted in stats, LP or ratings)*",
         notNotified: "❌ Not posted",
+        soloGames: "Flex games with a single tracked player",
+        soloNotified: "✅ Posted",
+        soloIgnored: "❌ Ignored *(at least 2 tracked players of the server must be in the game)*",
         groupThumbnail: "Group thumbnail (3+ players / face-off)",
-        footerChanged: "Changed by {user} · /flex enabled / thumbnail to change",
-        footer: "/flex enabled / thumbnail to change",
+        footerChanged: "Changed by {user} · /flex enabled / solo / thumbnail to change",
+        footer: "/flex enabled / solo / thumbnail to change",
     },
 
     clear: {
@@ -251,6 +263,15 @@ module.exports = {
         details: "Details",
     },
 
+    cle: {
+        ownerOnly: "This command is reserved for the bot owner.",
+        badFormat: "❌ This is not a Riot key: it should look like `RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.",
+        rejected: "❌ Riot rejects this key (error {status}). Nothing changed: the bot keeps the old one.",
+        testFailed: "❌ Could not test the key, Riot is not responding ({status}). Nothing changed: try again in a moment.",
+        success: "✅ **Riot key replaced**, without restarting: tracking resumes within 30 seconds.\nA development key expires 24 h after it was created, so around {expires} ({relative}).",
+        notSaved: "⚠️ The new key is active, but it could not be saved to `.env` ({message}): it will be lost on the next restart.",
+    },
+
     forcerecap: {
         ownerOnly: "This command is reserved for the bot owner.",
         success: "**Weekly recap forced successfully!**\n\nCheck the configured channels to see the results.",
@@ -270,7 +291,7 @@ module.exports = {
             ingame: { description: "Show all tracked accounts currently in game", usage: "/ingame" },
             flex: {
                 description: "Flex game notifications and group thumbnail style (admins only)",
-                usage: "/flex [enabled: true / false] [thumbnail: GIF / Mosaic]",
+                usage: "/flex [enabled: true / false] [solo: true / false] [thumbnail: GIF / Mosaic]",
             },
             language: { description: "Change the bot language (admins only)", usage: "/language language: English / Français" },
         },
@@ -473,6 +494,6 @@ module.exports = {
 
     // ─── Bot owner ────────────────────────────────────────────────────────────
     owner: {
-        apiDown: "**RIOT API DOWN** - The API key no longer works!",
+        apiDown: "**RIOT API DOWN** - The API key no longer works! Paste a new key with /cle.",
     },
 };

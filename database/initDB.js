@@ -235,6 +235,16 @@ function runMigrations(db) {
         logger.info("DB", "Migration : colonne language ajoutée à guild_settings");
     }
 
+    // Migration 6d — Flex où un seul joueur suivi du serveur a joué (/flex solo, notifiées par défaut)
+    const hasFlexSolo = db.prepare(`
+        SELECT COUNT(*) as count FROM pragma_table_info('guild_settings') WHERE name = 'flex_solo'
+    `).get().count > 0;
+
+    if (!hasFlexSolo) {
+        db.prepare(`ALTER TABLE guild_settings ADD COLUMN flex_solo INTEGER DEFAULT 1`).run();
+        logger.info("DB", "Migration : colonne flex_solo ajoutée à guild_settings");
+    }
+
     // Migration 7 — Dernier match ranked (SoloQ + Flex) traité par joueur
     // (curseur du mode "ranked" utilisé quand /flex est activé)
     const hasLastRankedMatch = db.prepare(`

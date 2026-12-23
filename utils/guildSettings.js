@@ -19,6 +19,18 @@ function setFlexEnabled(guildId, enabled) {
     `).run(guildId, enabled ? 1 : 0);
 }
 
+// Flex où un seul joueur suivi du serveur a joué : notifiées, sauf réglage contraire
+function isFlexSoloEnabled(guildId) {
+    return (getGuildSettings(guildId)?.flex_solo ?? 1) !== 0;
+}
+
+function setFlexSoloEnabled(guildId, enabled) {
+    global.db.prepare(`
+        INSERT INTO guild_settings (guild_id, flex_solo) VALUES (?, ?)
+        ON CONFLICT(guild_id) DO UPDATE SET flex_solo = excluded.flex_solo
+    `).run(guildId, enabled ? 1 : 0);
+}
+
 function getGroupThumbnailStyle(guildId) {
     const style = getGuildSettings(guildId)?.group_thumbnail;
     return GROUP_THUMBNAIL_STYLES.includes(style) ? style : DEFAULT_GROUP_THUMBNAIL;
@@ -34,6 +46,8 @@ function setGroupThumbnailStyle(guildId, style) {
 module.exports = {
     isFlexEnabled,
     setFlexEnabled,
+    isFlexSoloEnabled,
+    setFlexSoloEnabled,
     getGroupThumbnailStyle,
     setGroupThumbnailStyle,
 };

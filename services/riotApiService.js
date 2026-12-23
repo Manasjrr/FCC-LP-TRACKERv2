@@ -3,7 +3,8 @@ const axios = require("axios");
 const logger = require("../utils/loggers");
 const { recordApiCall } = require("../utils/apiUsage");
 
-const RIOT_API_KEY = process.env.RIOT_API_KEY;
+// Modifiable à chaud par /cle (setRiotApiKey), sans redémarrer le bot
+let riotApiKey = process.env.RIOT_API_KEY;
 
 // Connexions réutilisées (keep-alive) : sans ça, chaque appel refait une
 // connexion TLS complète (coûteux en CPU et en latence)
@@ -15,7 +16,7 @@ async function riotGet(url, retries = 2) {
         recordApiCall(url);
         try {
             return await axios.get(url, {
-                headers: { "X-Riot-Token": RIOT_API_KEY },
+                headers: { "X-Riot-Token": riotApiKey },
                 timeout: 10_000,
                 httpsAgent,
             });
@@ -142,8 +143,29 @@ async function getActiveGame(puuid, { silent = false } = {}) {
     }
 }
 
+// ─── Clé API (remplacée à chaud par /cle) ────────────────────────────────────
+// Test d'une clé sans l'utiliser : appel léger au statut du serveur EUW
+async function testRiotApiKey(key) {
+    try {
+        await axios.get("https://euw1.api.riotgames.com/lol/status/v4/platform-data", {
+            headers: { "X-Riot-Token": key },
+            timeout: 10_000,
+            httpsAgent,
+        });
+        return { ok: true };
+    } catch (err) {
+        return { ok: false, status: err.response?.status ?? null, message: err.message };
+    }
+}
+
+function setRiotApiKey(key) {
+    riotApiKey = key;
+    process.env.RIOT_API_KEY = key;
+}
 
 module.exports = {
+    testRiotApiKey,
+    setRiotApiKey,
     getAccountByRiotId,
     getSummonerByPuuid,
     getRankedDataByPuuid,

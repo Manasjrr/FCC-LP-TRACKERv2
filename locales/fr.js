@@ -47,6 +47,7 @@ module.exports = {
             description: "Réglages des notifications Flex (admins uniquement)",
             options: {
                 enabled: { name: "activer", description: "true = notifier les parties Flex, false = ne plus les notifier" },
+                solo: { description: "false = ignorer les Flex où un seul joueur suivi du serveur a joué" },
                 thumbnail: {
                     name: "vignette",
                     description: "Vignette des parties à 3+ joueurs suivis / face-à-face",
@@ -66,6 +67,12 @@ module.exports = {
         },
         forcerecap: {
             description: "Force le recap hebdomadaire (OWNER ONLY)",
+        },
+        cle: {
+            description: "Remplacer la clé API Riot, sans redémarrage (OWNER ONLY)",
+            options: {
+                cle: { description: "Nouvelle clé (RGAPI-…)" },
+            },
         },
         help: {
             description: "Affiche la documentation et la liste des commandes disponibles",
@@ -217,15 +224,20 @@ module.exports = {
         },
         enabled: "notifications Flex **activées**",
         disabled: "notifications Flex **désactivées**",
+        soloEnabled: "Flex avec un seul joueur suivi **notifiées**",
+        soloDisabled: "Flex avec un seul joueur suivi **ignorées**",
         thumbnailChanged: "vignette : **{label}**",
         title: "⚙️ Notifications Flex",
         currentSettings: "Réglages actuels du serveur :",
         flexGames: "Parties Flex",
         notified: "✅ Notifiées *(ne comptent pas dans les stats, les LP ni les notes)*",
         notNotified: "❌ Non notifiées",
+        soloGames: "Flex avec un seul joueur suivi",
+        soloNotified: "✅ Notifiées",
+        soloIgnored: "❌ Ignorées *(il faut au moins 2 joueurs suivis du serveur dans la game)*",
         groupThumbnail: "Vignette des groupes (3+ joueurs / face-à-face)",
-        footerChanged: "Modifié par {user} · /flex activer / vignette pour changer",
-        footer: "/flex activer / vignette pour changer",
+        footerChanged: "Modifié par {user} · /flex activer / solo / vignette pour changer",
+        footer: "/flex activer / solo / vignette pour changer",
     },
 
     clear: {
@@ -252,6 +264,15 @@ module.exports = {
         details: "Détails",
     },
 
+    cle: {
+        ownerOnly: "Cette commande est réservée au propriétaire du bot.",
+        badFormat: "❌ Ce n'est pas une clé Riot : elle doit ressembler à `RGAPI-xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`.",
+        rejected: "❌ Riot refuse cette clé (erreur {status}). Rien n'a changé : le bot garde l'ancienne.",
+        testFailed: "❌ Impossible de tester la clé, Riot ne répond pas ({status}). Rien n'a changé : réessaie dans un moment.",
+        success: "✅ **Clé Riot remplacée**, sans redémarrage : le suivi reprend dans les 30 secondes.\nUne clé de développement expire 24 h après sa création, donc vers {expires} ({relative}).",
+        notSaved: "⚠️ La nouvelle clé est active, mais elle n'a pas pu être enregistrée dans `.env` ({message}) : elle sera perdue au prochain redémarrage.",
+    },
+
     forcerecap: {
         ownerOnly: "Cette commande est réservée au propriétaire du bot.",
         success: "**Recap hebdomadaire forcé avec succès !**\n\nVérifie les salons configurés pour voir les résultats.",
@@ -271,7 +292,7 @@ module.exports = {
             ingame: { description: "Affiche tous les comptes surveillés actuellement en partie", usage: "/ingame" },
             flex: {
                 description: "Notifications des parties Flex et style de vignette des groupes (admins uniquement)",
-                usage: "/flex [activer: true / false] [vignette: GIF / Mosaïque]",
+                usage: "/flex [activer: true / false] [solo: true / false] [vignette: GIF / Mosaïque]",
             },
             language: { description: "Changer la langue du bot (admins uniquement)", usage: "/language langue: English / Français" },
         },
@@ -474,6 +495,6 @@ module.exports = {
 
     // ─── Propriétaire du bot ──────────────────────────────────────────────────
     owner: {
-        apiDown: "**API RIOT DOWN** - La clé API ne fonctionne plus !",
+        apiDown: "**API RIOT DOWN** - La clé API ne fonctionne plus ! Colle une nouvelle clé avec /cle.",
     },
 };

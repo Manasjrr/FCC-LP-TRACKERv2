@@ -12,6 +12,8 @@ const REMAKE_MAX_DURATION = 5 * 60; // secondes
 // mais les LP pas encore mis à jour (vu en prod : encore périmés ~2 min après
 // la fin de la game) → on réessaie après chacun de ces délais
 const LEAGUE_RETRY_DELAYS = [15_000, 30_000];
+// Au-delà, les LP renvoyés par Riot sont considérés comme à jour
+const LEAGUE_FRESH_AFTER = 10 * 60 * 1000;
 
 // ─── Helper high elo ─────────────────────────────────────────────────────────
 function isHighElo(rank) {
@@ -64,25 +66,43 @@ function calculateLPChange(oldRank, oldLP, newRank, newLP) {
     return 0;
 }
 
-// ─── LP estimés (sans les LP réels) ──────────────────────────────────────────
-function estimateLP(player, matchId, oldRank, oldLP, participant) {
-    const ratingChange =
-        typeof participant.challenges?.ratingChange === "number"
-            ? Math.round(participant.challenges.ratingChange)
-            : null;
+// ─── Estimation des LP d'une game dont les LP réels sont inconnus ────────────
+function estimateLpChange(participant) {
+    return typeof participant.challenges?.ratingChange === "number"
+        ? Math.round(participant.challenges.ratingChange)
+        : (participant.win ? 20 : -20);
+}
 
-    const estimatedChange = ratingChange ?? (participant.win ? 20 : -20);
-    const rawLP = oldLP + estimatedChange;
+// ─── Rang + LP après une variation (100 LP par division, Fer IV → Diamant I) ─
+// Ex. PLATINUM III 9 LP − 21 → PLATINUM IV 88 LP. Master et plus : une seule
+// échelle de LP. Retourne null si le résultat change de catégorie (passage
+// Diamant I ↔ Master) : impossible à estimer, l'appelant garde l'ancien rang.
+const TIERS = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND"];
+const DIVISIONS = ["IV", "III", "II", "I"];
 
-    if ((rawLP >= 100 || rawLP < 0) && !isHighElo(oldRank)) {
-        // Promotion/rétrogradation probable → on garde les LP actuels
-        // les vrais LP seront mis à jour au prochain match (isLatest)
-        logger.warn("MATCH", `Promo/rétro probable pour ${player.riot_id} — LP conservés`, {
-            matchId, rawLP,
-        });
-        return { currentLP: oldLP, currentRank: oldRank, finalLpChange: estimatedChange };
+function applyLpChange(rank, lp, change) {
+    if (!rank || rank === "UNRANKED") return null;
+    if (isHighElo(rank)) {
+        const newLP = lp + change;
+        return newLP >= 0 ? { rank, lp: newLP } : null;
     }
-    return { currentLP: Math.max(0, rawLP), currentRank: oldRank, finalLpChange: estimatedChange };
+    // Position sur l'échelle depuis Fer IV 0 LP (getRankOrder : Fer IV = 500)
+    const score = getRankOrder(rank, lp).totalScore - 500 + change;
+    if (score >= TIERS.length * 400) return null;
+    const s = Math.max(0, score);
+    return {
+        rank: `${TIERS[Math.floor(s / 400)]} ${DIVISIONS[Math.floor((s % 400) / 100)]}`,
+        lp: s % 100,
+    };
+}
+
+// ─── LP estimés (sans les LP réels) ──────────────────────────────────────────
+// Le rang suit l'estimation (division du dessous / du dessus si besoin) :
+// avant, il restait figé et la game suivante encaissait l'écart
+function estimateLP(oldRank, oldLP, participant) {
+    const finalLpChange = estimateLpChange(participant);
+    const next = applyLpChange(oldRank, oldLP, finalLpChange);
+    return { currentLP: next?.lp ?? oldLP, currentRank: next?.rank ?? oldRank, finalLpChange };
 }
 
 // ─── LP réels pas encore à jour ? ────────────────────────────────────────────
@@ -99,6 +119,94 @@ async function fetchRealLP(puuid, oldRank, oldLP) {
     const currentLP   = soloQData?.leaguePoints ?? 0;
     const currentRank = soloQData ? `${soloQData.tier} ${soloQData.rank}` : "UNRANKED";
     return { currentLP, currentRank, finalLpChange: calculateLPChange(oldRank, oldLP, currentRank, currentLP) };
+}
+
+// ─── Rattrapage de plusieurs games d'un coup (bot coupé, clé API expirée…) ───
+// Les LP réels ne sont connus qu'après la dernière game. Avant : chaque game en
+// retard recevait une estimation (±20) sans changer de division, et la dernière
+// encaissait tout l'écart avec les LP réels (ex. 3 défaites : −20, −20, −62 =
+// −102, alors que le joueur avait perdu 62 LP au total).
+// Maintenant : l'écart réel total est réparti sur toutes les games rattrapées,
+// à partir des estimations ; les remakes restent à 0.
+// Si la dernière game vient de finir, les LP de Riot peuvent ne pas encore la
+// compter : nouvel essai, puis à défaut les estimations telles quelles (real = null),
+// corrigées par les LP réels de la game suivante.
+// Retourne { changes: Map(matchId → LP), real: { currentRank, currentLP } | null }
+// ou null (traitement habituel)
+async function planCatchUp(player, matchIds) {
+    const oldRank = player.last_rank;
+    const oldLP = player.last_lp || 0;
+    if (matchIds.length < 2 || !oldRank || oldRank === "UNRANKED") return null;
+
+    try {
+        const isStored = global.db.prepare(`SELECT 1 FROM match_history WHERE match_id = ? AND player_id = ?`);
+        const games = [];
+        for (const matchId of matchIds) {
+            if (isStored.get(matchId, player.id)) continue;
+            let info = matchCache.getMatch(matchId);
+            if (!info) {
+                info = (await getMatch(matchId)).info;
+                matchCache.setMatch(matchId, info);
+            }
+            if (info.queueId !== 420 || Date.now() - info.gameCreation > LIMIT_30J) continue;
+            const participant = info.participants.find((p) => p.puuid === player.puuid);
+            if (!participant) continue;
+            const isShortGame = info.gameDuration < REMAKE_MAX_DURATION;
+            games.push({ matchId, estimate: isShortGame ? 0 : estimateLpChange(participant), counted: !isShortGame, endedAt: info.gameEndTimestamp ?? info.gameCreation + info.gameDuration * 1000 });
+        }
+
+        const counted = games.filter((g) => g.counted);
+        if (games.length < 2 || !counted.length) return null;
+
+        const estimatedTotal = counted.reduce((sum, g) => sum + g.estimate, 0);
+        const last = counted.at(-1);
+        // Total réel plus proche de celui sans la dernière game, finie à l'instant
+        const lastIsMissing = (total) =>
+            Date.now() - last.endedAt < LEAGUE_FRESH_AFTER &&
+            Math.abs(total - (estimatedTotal - last.estimate)) < Math.abs(total - estimatedTotal);
+
+        let real = await fetchRealLP(player.puuid, oldRank, oldLP);
+        for (const delay of LEAGUE_RETRY_DELAYS) {
+            if (real.currentRank === "UNRANKED" || !lastIsMissing(real.finalLpChange)) break;
+            logger.warn("MATCH", `Rattrapage : LP pas encore à jour pour ${player.riot_id}, nouvel essai dans ${delay / 1000}s`);
+            await new Promise((r) => setTimeout(r, delay));
+            real = await fetchRealLP(player.puuid, oldRank, oldLP);
+        }
+        if (real.currentRank === "UNRANKED") return null;
+        if (lastIsMissing(real.finalLpChange)) {
+            logger.warn("MATCH", `Rattrapage : LP toujours pas à jour pour ${player.riot_id} — LP estimés`);
+            return { changes: new Map(games.map((g) => [g.matchId, g.estimate])), real: null };
+        }
+
+        const realTotal = real.finalLpChange;
+        const gap = realTotal - estimatedTotal;
+        const base = Math.trunc(gap / counted.length);
+        let rest = gap - base * counted.length;
+
+        const changes = new Map();
+        for (const game of games) {
+            let change = game.estimate;
+            if (game.counted) {
+                change += base;
+                if (rest !== 0) {
+                    change += Math.sign(rest);
+                    rest -= Math.sign(rest);
+                }
+            }
+            changes.set(game.matchId, change);
+        }
+
+        logger.info("MATCH", `Rattrapage de ${games.length} games pour ${player.riot_id} : LP réels répartis`, {
+            realTotal, changes: [...changes.values()],
+        });
+        return { changes, real };
+    } catch (error) {
+        logger.warn("MATCH", `Rattrapage : répartition des LP impossible pour ${player.riot_id}, estimation habituelle`, {
+            error: error.message,
+            status: error.response?.status ?? null,
+        });
+        return null;
+    }
 }
 
 // ─── Timeline en arrière-plan ────────────────────────────────────────────────
@@ -246,7 +354,8 @@ function syncRiotId(player, participant) {
 }
 
 // ─── Traitement d'un match ────────────────────────────────────────────────────
-async function processNewMatch(player, matchId, isLatest = false) {
+// plan : résultat de planCatchUp (rattrapage de plusieurs games), facultatif
+async function processNewMatch(player, matchId, isLatest = false, plan = null) {
 
     // ── Doublon BDD ──────────────────────────────────────────────────────────
     const existing = global.db
@@ -303,8 +412,18 @@ async function processNewMatch(player, matchId, isLatest = false) {
     const isShortGame = match.info.gameDuration < REMAKE_MAX_DURATION;
     let currentLP, currentRank, finalLpChange;
 
+    // ── Rattrapage planifié : part de l'écart réel (voir planCatchUp) ──────────
+    if (plan?.changes.has(matchId)) {
+        finalLpChange = plan.changes.get(matchId);
+        if (isLatest && plan.real) {
+            ({ currentLP, currentRank } = plan.real);
+        } else {
+            const next  = applyLpChange(oldRank, oldLP, finalLpChange);
+            currentRank = next?.rank ?? oldRank;
+            currentLP   = next?.lp ?? oldLP;
+        }
     // ── LP réels (dernier match uniquement) ───────────────────────────────────
-    if (isLatest) {
+    } else if (isLatest) {
         ({ currentLP, currentRank, finalLpChange } = await fetchRealLP(player.puuid, oldRank, oldLP));
 
         if (!isShortGame) {
@@ -320,7 +439,7 @@ async function processNewMatch(player, matchId, isLatest = false) {
             if (looksStale(finalLpChange, participant, oldRank, oldLP)) {
                 // Toujours périmé : estimation, corrigée par les LP réels du prochain match
                 logger.warn("MATCH", `LP toujours pas à jour pour ${player.riot_id} — LP estimés`, { matchId });
-                ({ currentLP, currentRank, finalLpChange } = estimateLP(player, matchId, oldRank, oldLP, participant));
+                ({ currentLP, currentRank, finalLpChange } = estimateLP(oldRank, oldLP, participant));
             }
         }
 
@@ -335,8 +454,8 @@ async function processNewMatch(player, matchId, isLatest = false) {
         currentRank   = oldRank;
         finalLpChange = 0;
     } else {
-        // ── LP estimés (matchs en retard) ─────────────────────────────────────
-        ({ currentLP, currentRank, finalLpChange } = estimateLP(player, matchId, oldRank, oldLP, participant));
+        // ── LP estimés (match en retard, sans plan de rattrapage) ──────────────
+        ({ currentLP, currentRank, finalLpChange } = estimateLP(oldRank, oldLP, participant));
     }
 
     // ── Détection remake (partie < 5 min et aucune variation de LP) ──────────
@@ -404,6 +523,8 @@ async function processNewMatch(player, matchId, isLatest = false) {
 
 module.exports = {
     processNewMatch,
+    planCatchUp,
+    applyLpChange,
     fetchAndCacheTimeline,
     storeTimelineStats,
     storeMatchStats,
