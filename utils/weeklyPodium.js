@@ -1,5 +1,5 @@
 const { EmbedBuilder } = require("discord.js");
-const { getGuildGames, isLongEnough, formatPlayer, formatGame, buildGameButtons } = require("./recordsUtils");
+const { getGuildGames, isLongEnough, formatGame, buildGameButtons } = require("./recordsUtils");
 
 // ─── Podium de la semaine (au-dessus du récap du vendredi) ───────────────────
 
@@ -59,44 +59,42 @@ function buildWeeklyPodium(guildId, playerStats, weekStart, weekEnd, tr) {
     const games = allGames.filter(isLongEnough);
     const scored = games.filter((g) => g.score != null);
     const lines = [];
-    const buttons = [];
-    const addLine = (key, vars) => lines.push(`**${tr(`podium.${key}.label`)}**${tr("podium.colon")}${tr(`podium.${key}.text`, vars)}`);
-    const addGame = (key, game, outcome = "") => {
-        addLine(key, { player: formatPlayer(game.riot_id), game: formatGame(game), score: game.score, outcome });
-        buttons.push({ label: tr(`podium.${key}.label`), game });
-    };
 
     const mvp = getMvp(scored);
-    if (mvp) addLine("mvp", { player: formatPlayer(mvp.riot_id), score: Math.round(mvp.average), count: mvp.games });
+    if (mvp) lines.push(tr("podium.mvp", { player: mvp.riot_id, score: Math.round(mvp.average), count: mvp.games }));
 
-    // "perdue quand même" / "gagnée quand même" : seulement si le résultat surprend
     const best = maxBy(scored, (g) => g.score);
-    if (best) addGame("bestGame", best, best.win ? "" : tr("podium.lostAnyway"));
-    const worst = maxBy(scored, (g) => -g.score);
-    if (worst && worst !== best) addGame("worstGame", worst, worst.win ? tr("podium.wonAnyway") : "");
-    const deaths = maxBy(games, (g) => g.deaths);
-    if (deaths) addGame("deaths", deaths);
+    if (best) lines.push(tr("podium.bestGame", { player: best.riot_id, game: formatGame(best, tr), score: best.score }));
 
-    // "PLATINUM IV" → "Platinum IV"
-    const rankName = (rank) => rank.replace(/^\w+/, (tier) => tier[0] + tier.slice(1).toLowerCase());
-    const rankChange = (p) => (p.week_start_rank !== p.week_end_rank
-        ? tr("podium.rankChange", { from: rankName(p.week_start_rank), to: rankName(p.week_end_rank) }) : "");
+    const worst = maxBy(scored, (g) => -g.score);
+    if (worst && worst !== best) lines.push(tr("podium.worstGame", { player: worst.riot_id, game: formatGame(worst, tr), score: worst.score }));
+
+    const rankChange = (p) => (p.week_start_rank !== p.week_end_rank ? ` (${p.week_start_rank} → ${p.week_end_rank})` : "");
     const climb = maxBy(playerStats.filter((p) => p.total_lp_change > 0), (p) => p.total_lp_change);
-    if (climb) addLine("climb", { player: formatPlayer(climb.riot_id), lp: climb.total_lp_change, rank: rankChange(climb) });
+    if (climb) lines.push(tr("podium.climb", { player: climb.riot_id, lp: climb.total_lp_change, rank: rankChange(climb) }));
+
     const fall = maxBy(playerStats.filter((p) => p.total_lp_change < 0), (p) => -p.total_lp_change);
-    if (fall) addLine("fall", { player: formatPlayer(fall.riot_id), lp: -fall.total_lp_change, rank: rankChange(fall) });
+    if (fall) lines.push(tr("podium.fall", { player: fall.riot_id, lp: -fall.total_lp_change, rank: rankChange(fall) }));
+
+    const deaths = maxBy(games, (g) => g.deaths);
+    if (deaths) lines.push(tr("podium.deaths", { player: deaths.riot_id, game: formatGame(deaths, tr) }));
 
     const duo = getBestDuo(games);
-    if (duo) addLine("duo", { a: formatPlayer(duo.players[0]), b: formatPlayer(duo.players[1]), wins: duo.wins, losses: duo.losses });
+    if (duo) lines.push(tr("podium.duo", { players: duo.players.join(" + "), wins: duo.wins, losses: duo.losses }));
 
     const counts = new Map();
     for (const game of allGames) counts.set(game.riot_id, (counts.get(game.riot_id) ?? 0) + 1);
     const [player, count] = maxBy([...counts], ([, n]) => n);
-    addLine("mostGames", { player: formatPlayer(player), count });
+    lines.push(tr("podium.mostGames", { player, count }));
+
+    const buttons = [];
+    if (best) buttons.push({ label: tr("podium.buttons.bestGame"), game: best });
+    if (worst && worst !== best) buttons.push({ label: tr("podium.buttons.worstGame"), game: worst });
+    if (deaths) buttons.push({ label: tr("podium.buttons.deaths"), game: deaths });
 
     const embed = new EmbedBuilder()
         .setTitle(tr("podium.title"))
-        .setColor(0xc8aa6e)
+        .setColor(0xf1c40f)
         .setDescription(lines.join("\n"));
     return { embed, components: buildGameButtons(buttons) };
 }
