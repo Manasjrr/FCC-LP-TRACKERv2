@@ -15,6 +15,7 @@ const COLORS = {
     background: "#111318",
     poster: "#0c0d12",
     card: "#1e2129",
+    climber: "#2a2618",
     noIcon: "#3f4147",
     text: "#f2f3f5",
     muted: "#a3a9b5",
@@ -95,15 +96,39 @@ function formatSince(players, tr) {
     });
 }
 
+function drawClimber(ctx, player, icon, { x, y, w, h }, tr) {
+    roundedRectPath(ctx, x, y, w, h, 14);
+    ctx.fillStyle = COLORS.climber;
+    ctx.fill();
+    // Contour entièrement à l'intérieur du bandeau
+    roundedRectPath(ctx, x + 1.5, y + 1.5, w - 3, h - 3, 13);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = COLORS.gold;
+    ctx.stroke();
+
+    drawIcon(ctx, icon, player.name, x + 18, y + 21, 99, 14);
+    const diffWidth = drawText(ctx, formatLpDiff(player.lpDiff, tr), x + w - 28, y + 101, {
+        font: `80px ${DISPLAY}`, color: COLORS.up, align: "right",
+    });
+    const textX = x + 135;
+    const maxWidth = w - 135 - 28 - diffWidth - 24;
+    drawText(ctx, tr("year.climber"), textX, y + 40, { font: `bold 21px ${TEXT}`, color: COLORS.gold, maxWidth });
+    drawText(ctx, player.name, textX, y + 78, { font: `bold 34px ${TEXT}`, maxWidth });
+    drawText(ctx, `${formatRank(player.start)} → ${formatRank(player.current)}`, textX, y + 110, { font: `21px ${TEXT}`, color: COLORS.muted, maxWidth });
+}
+
 // ─── Bilan du serveur ─────────────────────────────────────────────────────────
 async function buildServerImage({ players, guildName, year, tr, patchVersion }) {
     const PAD = 26;
     const GAP = 14;
-    const ROWS_Y = 288;
+    const TOP_Y = 288;
     const ROW_H = 141;
     const COL_W = (W - 2 * PAD - GAP) / 2;
 
     const titles = assignTitles(players);
+    // Plus gros gain de LP de l'année : bandeau au-dessus des titres
+    const climber = players.reduce((best, p) => (p.lpDiff > (best?.lpDiff ?? 0) ? p : best), null);
+    const ROWS_Y = TOP_Y + (climber ? ROW_H + GAP : 0);
     const icons = await Promise.all(players.map((p) => profileIcon(p, patchVersion)));
 
     const rows = Math.ceil(titles.length / 2);
@@ -133,6 +158,8 @@ async function buildServerImage({ players, guildName, year, tr, patchVersion }) 
         drawText(ctx, value, x + 20, 212, { font: `56px ${DISPLAY}`, color: COLORS.gold, maxWidth: boxW - 40 });
         drawText(ctx, tr(`year.labels.${key}`), x + 20, 245, { font: `20px ${TEXT}`, color: COLORS.muted, maxWidth: boxW - 40 });
     });
+
+    if (climber) drawClimber(ctx, climber, icons[players.indexOf(climber)], { x: PAD, y: TOP_Y, w: W - 2 * PAD, h: ROW_H }, tr);
 
     // Un titre par joueur
     titles.forEach(({ player, key, vars }, i) => {
