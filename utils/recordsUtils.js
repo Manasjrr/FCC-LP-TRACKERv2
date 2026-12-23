@@ -148,7 +148,7 @@ function buildRecordsMessage(guildId, tr) {
             `${record.emoji} **${tr(`records.names.${record.key}`)}** · ${formatValue(record.key, best.value, tr)}\n`
             + `└ **${best.game.riot_id}** · ${formatGame(best.game, tr)} · ${formatDate(best.game.game_creation, tr)}`
         );
-        buttons.push({ label: tr(`records.buttons.${record.key}`), game: best.game });
+        buttons.push({ label: tr(`records.shortNames.${record.key}`), game: best.game });
     }
     if (!blocks.length) return null;
 
@@ -171,6 +171,55 @@ function buildRecordsMessage(guildId, tr) {
         .setDescription(blocks.join("\n\n"))
         .setFooter({ text: tr("records.footer", { count: games.length, minutes: MIN_RECORD_DURATION / 60 }) });
     return { embeds: [embed], components: buildGameButtons(buttons) };
+}
+
+// ─── Cartes de l'image de /records ────────────────────────────────────────────
+// Photo de profil LoL : celle de la dernière game enregistrée (aucun appel à l'API Riot)
+function getProfileIconId(playerId) {
+    return global.db.prepare(`
+        SELECT json_extract(participant_json, '$.profileIcon') AS icon FROM match_history
+        WHERE player_id = ? AND participant_json IS NOT NULL
+        ORDER BY game_creation DESC LIMIT 1
+    `).get(playerId)?.icon ?? null;
+}
+
+function formatShortValue(key, value, tr) {
+    if (key === "duration" || key === "bestScore" || key === "worstScore") return formatValue(key, value, tr);
+    return value.toLocaleString(tr.locale);
+}
+
+function buildRecordsCards(guildId, tr) {
+    const games = getGuildGames(guildId);
+    const cards = [];
+
+    for (const record of RECORDS) {
+        const best = findBest(games, record);
+        if (!best) continue;
+        const { game } = best;
+        cards.push({
+            label: tr(`records.shortNames.${record.key}`),
+            value: formatShortValue(record.key, best.value, tr),
+            player: game.riot_id.split("#")[0],
+            detail: `${game.kills}/${game.deaths}/${game.assists} · ${tr(game.win ? "records.win" : "records.loss")}`,
+            championName: game.champion_name,
+        });
+    }
+
+    const runs = getRuns(games);
+    for (const streak of STREAKS) {
+        const run = findLongestRun(runs, streak.win);
+        if (!run || run.games.length < 2) continue;
+        const [start, end] = [run.games[0], run.games.at(-1)].map((g) =>
+            new Date(g.game_creation).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" }));
+        cards.push({
+            label: tr(`records.shortNames.${streak.key}`),
+            value: run.games.length.toLocaleString(tr.locale),
+            player: run.riot_id.split("#")[0],
+            detail: tr("records.period", { start, end }),
+            profileIconId: getProfileIconId(run.player_id),
+        });
+    }
+    return cards;
 }
 
 // ─── Records battus par une game ──────────────────────────────────────────────
@@ -239,5 +288,6 @@ module.exports = {
     formatGame,
     buildGameButtons,
     buildRecordsMessage,
+    buildRecordsCards,
     buildBrokenRecordsMessage,
 };

@@ -171,7 +171,7 @@ module.exports = {
         title: "🏅 Server records",
         viewGame: "View game",
         viewGameOf: "{player}'s game",
-        buttons: {
+        shortNames: {
             kills: "Kills",
             deaths: "Deaths",
             assists: "Assists",
@@ -180,6 +180,8 @@ module.exports = {
             damage: "Damage",
             vision: "Vision",
             duration: "Longest game",
+            winStreak: "Wins in a row",
+            lossStreak: "Losses in a row",
         },
         broken: ({ count }) => (count > 1 ? "🏅 Server records broken!" : "🏅 Server record broken!"),
         empty: "No recorded game on this server yet.",

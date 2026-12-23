@@ -3,11 +3,11 @@ const { createCanvas, loadImage } = require("canvas");
 const { GIFEncoder, quantize, applyPalette } = require("gifenc");
 const { getChampionIconUrl } = require("./championUtils");
 
-// ─── Icônes de champions (Data Dragon, mises en cache en mémoire) ────────────
-const iconCache = new Map(); // "patch|champion" → PNG (Buffer)
+// ─── Icônes Data Dragon : champions, photos de profil (cache en mémoire) ─────
+const iconCache = new Map(); // URL → PNG (Buffer)
 let iconCachePatch = null;
 
-async function getChampionIcon(championName, patchVersion) {
+async function getIcon(url, patchVersion) {
     // Nouveau patch : les icônes de l'ancien ne serviront plus, on libère la mémoire
     if (iconCachePatch !== patchVersion) {
         iconCache.clear();
@@ -15,18 +15,23 @@ async function getChampionIcon(championName, patchVersion) {
     }
     // On garde le PNG compressé (~4x plus léger que l'image décodée) : le
     // décodage à chaque utilisation prend ~0,5 ms
-    const key = `${patchVersion}|${championName}`;
-    let png = iconCache.get(key);
+    let png = iconCache.get(url);
     if (!png) {
-        const res = await axios.get(getChampionIconUrl(championName, patchVersion), {
+        const res = await axios.get(url, {
             responseType: "arraybuffer",
             timeout: 5000,
         });
         png = Buffer.from(res.data);
-        iconCache.set(key, png);
+        iconCache.set(url, png);
     }
     return loadImage(png);
 }
+
+const getChampionIcon = (championName, patchVersion) =>
+    getIcon(getChampionIconUrl(championName, patchVersion), patchVersion);
+
+const getProfileIcon = (profileIconId, patchVersion) =>
+    getIcon(`https://ddragon.leagueoflegends.com/cdn/${patchVersion}/img/profileicon/${profileIconId}.png`, patchVersion);
 
 // ─── Partenaire de botlane ────────────────────────────────────────────────────
 // ADC → support de son équipe, Support → ADC de son équipe, autres rôles → null
@@ -269,4 +274,4 @@ async function buildGroupGif(champions, patchVersion) {
     return Buffer.from(gif.bytes());
 }
 
-module.exports = { getChampionIcon, roundedRectPath, getLanePartner, buildDuoLaneThumbnail, buildGroupThumbnail, buildGroupGif, TEAM_COLORS };
+module.exports = { getChampionIcon, getProfileIcon, roundedRectPath, getLanePartner, buildDuoLaneThumbnail, buildGroupThumbnail, buildGroupGif, TEAM_COLORS };
