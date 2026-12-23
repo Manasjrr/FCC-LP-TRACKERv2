@@ -33,6 +33,9 @@ module.exports = {
                 player: { name: "joueur", description: "Riot ID du joueur" },
             },
         },
+        records: {
+            description: "Les records du serveur : kills, morts, meilleure note, séries...",
+        },
         history: {
             description: "Historique des derniers matchs d'un joueur",
             options: {
@@ -164,6 +167,42 @@ module.exports = {
         },
     },
 
+    records: {
+        title: "🏅 Records du serveur",
+        broken: ({ count }) => (count > 1 ? "🏅 Records du serveur battus !" : "🏅 Record du serveur battu !"),
+        empty: "Pas encore de game enregistrée sur ce serveur.",
+        footer: "Sur {count} games · games de moins de {minutes} min ignorées (sauf séries)",
+        previous: "Ancien record : {value}, {player}",
+        period: "du {start} au {end}",
+        game: "{champion} {kda}, {result}",
+        win: "victoire",
+        loss: "défaite",
+        names: {
+            kills: "Le plus de kills",
+            deaths: "Le plus de morts",
+            assists: "Le plus d'assists",
+            bestScore: "Meilleure note",
+            worstScore: "Pire note",
+            damage: "Le plus de dégâts",
+            vision: "Meilleure vision",
+            duration: "Game la plus longue",
+            winStreak: "Plus longue série de victoires",
+            lossStreak: "Plus longue série de défaites",
+        },
+        values: {
+            kills: "{value} kills",
+            deaths: "{value} morts",
+            assists: "{value} assists",
+            bestScore: "{value}/100",
+            worstScore: "{value}/100",
+            damage: "{value} dégâts",
+            vision: "{value} de score de vision",
+            duration: "{value} min {seconds}",
+            winStreak: "{value} d'affilée",
+            lossStreak: "{value} d'affilée",
+        },
+    },
+
     history: {
         title: "📜 Historique de {riotId}",
         lastMatches: ({ count }) => `**${count} ${plural(count, "dernier match", "derniers matchs")}**`,
@@ -289,6 +328,7 @@ module.exports = {
             list: { description: "Afficher tous les comptes surveillés sur ce serveur", usage: "/list" },
             stats: { description: "Statistiques détaillées d'un joueur avec analyse de performance", usage: "/stats joueur: Pseudo#TAG" },
             history: { description: "Historique des derniers matchs d'un joueur (1 à 25)", usage: "/history joueur: Pseudo#TAG [nombre: 5]" },
+            records: { description: "Les records du serveur (kills, morts, notes, séries...), annoncés quand ils tombent", usage: "/records" },
             ingame: { description: "Affiche tous les comptes surveillés actuellement en partie", usage: "/ingame" },
             flex: {
                 description: "Notifications des parties Flex et style de vignette des groupes (admins uniquement)",
@@ -475,6 +515,18 @@ module.exports = {
     },
 
     // ─── Récap hebdomadaire ───────────────────────────────────────────────────
+    podium: {
+        title: "👑 PODIUM DE LA SEMAINE",
+        mvp: "👑 **MVP :** {player}, note moyenne {score}/100 sur {count} games",
+        bestGame: "🚀 **Meilleure game :** {player}, {game} ({score}/100)",
+        worstGame: "🗑️ **Pire game :** {player}, {game} ({score}/100)",
+        climb: "📈 **Plus grosse montée :** {player}, +{lp} LP{rank}",
+        fall: "📉 **Plus grosse chute :** {player}, -{lp} LP{rank}",
+        deaths: "💀 **Le plus de morts :** {player}, {game}",
+        duo: "🤝 **Meilleur duo :** {players}, {wins}W • {losses}L",
+        mostGames: ({ player, count }) => `🎮 **No-life de la semaine :** ${player}, ${count} ${plural(count, "game", "games")}`,
+    },
+
     recap: {
         title: "🏆 RÉCAP HEBDOMADAIRE",
         week: "📅 **Semaine du {start} au {end}**",

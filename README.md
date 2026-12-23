@@ -29,6 +29,8 @@
 - 📜 **Match history** — last N ranked games (1-25) for any tracked player, via `/history` or the `/stats` button
 - 📈 **LP progression graph** — visual chart of LP gains and losses over time
 - 🏆 **Weekly recap** — automated summary posted every **Friday at 6:00 PM (Paris time)**, with each player's rating and its weekly evolution
+- 👑 **Weekly podium** — posted above the recap: MVP, best and worst game, biggest climb and fall, most deaths, best duo, most games
+- 🏅 **Server records** — `/records` lists the all-time records (kills, deaths, ratings, damage, streaks...), and the bot announces it when one is broken
 - ➕ **Player management** — add, remove and list tracked accounts per server
 - 🌐 **Multilingual** — English by default on every new server, switch to French (or any added language) with `/language` (see [Languages](#languages))
 - ⚡ **API-efficient** — every stat is extracted from data the bot already downloads (match + timeline): a match shared by several tracked players is only fetched once, and timelines are cached. Every Riot API call is counted and a daily report is written to `logs/api.log`
@@ -99,6 +101,7 @@ All weights, targets and tiers are configured in [`utils/ratingUtils.js`](utils/
 | `/list` | Display all monitored accounts, sorted by rank, with their rating (/100 + grade) |
 | `/stats player` | Detailed ranked stats and rating of a tracked player |
 | `/history player [count]` | Last N ranked games (1-25, default 5) of a tracked player |
+| `/records` | All-time records of the server's tracked players |
 | `/ingame` | Show all monitored players currently in game (SoloQ / Flex) |
 | `/help` | Show the commands documentation |
 | `/language [language]` | Change the bot language on the server, or show the current one *(changing it: Admin and Owner only)* |

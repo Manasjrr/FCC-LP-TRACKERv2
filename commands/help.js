@@ -11,6 +11,7 @@ const COMMANDS_INFO = [
     { name: "list", emoji: "📋" },
     { name: "stats", emoji: "📊" },
     { name: "history", emoji: "📜" },
+    { name: "records", emoji: "🏅" },
     { name: "ingame", emoji: "🎥" },
     { name: "flex", emoji: "⚙️" },
     { name: "language", emoji: "🌐" },
