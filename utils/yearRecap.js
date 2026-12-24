@@ -1,4 +1,4 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require("discord.js");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require("discord.js");
 const { getYearStats } = require("./yearStats");
 const { buildServerImage, buildPosterImage } = require("./yearImages");
 const { findRecapChannel } = require("./recapChannel");
@@ -13,7 +13,6 @@ const logger = require("./loggers");
 // ouvre son affiche. Année envoyée notée dans year_recaps (un seul envoi par
 // serveur), avec les rangs du moment : l'affiche ne bouge plus ensuite.
 
-const COLOR = 0xf1c40f;
 const MAX_PLAYERS = 25; // 5 lignes de 5 boutons au plus dans un message Discord
 
 // Année dont le bilan doit partir maintenant, ou null.
@@ -50,7 +49,8 @@ async function fetchRanks(guildId) {
     return ranks;
 }
 
-// → { embeds, components, files } ou null si aucune game cette année
+// Image envoyée seule, hors d'un embed : Discord l'affiche plus grande
+// → { content, components, files } ou null si aucune game cette année
 async function buildYearMessage(guildId, guildName, year, tr, options) {
     const players = getYearStats(guildId, year, options).slice(0, MAX_PLAYERS);
     if (!players.length) return null;
@@ -65,12 +65,8 @@ async function buildYearMessage(guildId, guildName, year, tr, options) {
         components.push(new ActionRowBuilder().addComponents(buttons.slice(i, i + 5)));
     }
 
-    const embed = new EmbedBuilder()
-        .setTitle(tr("year.embedTitle", { year }))
-        .setDescription(tr("year.embedDescription"))
-        .setColor(COLOR)
-        .setImage("attachment://bilan.png");
-    return { embeds: [embed], components, files: [{ name: "bilan.png", buffer }] };
+    const content = `## ${tr("year.messageTitle", { year })}\n${tr("year.messageText")}`;
+    return { content, components, files: [{ name: "bilan.png", buffer }] };
 }
 
 // ─── Envoi automatique ────────────────────────────────────────────────────────
@@ -133,14 +129,13 @@ async function handleYearButton(interaction) {
     const image = await buildPosterImage({
         player, guildName: interaction.guild?.name ?? "", year, tr,
     });
-    const embed = new EmbedBuilder().setColor(COLOR).setImage("attachment://affiche.png");
     const components = shared ? [] : [new ActionRowBuilder().addComponents(
         new ButtonBuilder()
             .setCustomId(`bilan_share|${year}|${playerId}|${lang}`)
             .setLabel(tr("buttons.share"))
             .setStyle(ButtonStyle.Primary)
     )];
-    await sendFileViaAxios(interaction, embed, image, "affiche.png", components);
+    await sendFileViaAxios(interaction, null, image, "affiche.png", components);
 }
 
 module.exports = { getDueYear, buildYearMessage, sendDueYearRecaps, handleYearButton };

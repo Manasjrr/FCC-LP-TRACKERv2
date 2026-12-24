@@ -531,8 +531,8 @@ module.exports = {
     // ─── Year in review (December 31st) ───────────────────────────────────────
     year: {
         title: "{year} in review",
-        embedTitle: "🎆 The server's {year} in review",
-        embedDescription: "Click your name to see your poster of the year.",
+        messageTitle: "🎆 The server's {year} in review",
+        messageText: "Click your name to see your poster of the year.",
         since: "SoloQ games tracked by the bot since {date}",
         notFound: "❌ No game this year for this player.",
         hours: "{count} h",

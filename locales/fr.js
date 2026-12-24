@@ -532,8 +532,8 @@ module.exports = {
     // ─── Bilan de l'année (31 décembre) ───────────────────────────────────────
     year: {
         title: "Bilan {year}",
-        embedTitle: "🎆 Bilan {year} du serveur",
-        embedDescription: "Clique sur ton pseudo pour voir ton affiche de l'année.",
+        messageTitle: "🎆 Bilan {year} du serveur",
+        messageText: "Clique sur ton pseudo pour voir ton affiche de l'année.",
         since: "Games SoloQ suivies par le bot depuis le {date}",
         notFound: "❌ Aucune game cette année pour ce joueur.",
         hours: "{count} h",

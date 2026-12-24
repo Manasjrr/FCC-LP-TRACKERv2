@@ -7,16 +7,17 @@ const { getRankOrder } = require("./rankUtils");
 const { assignTitles } = require("./yearStats");
 
 // ─── Images du bilan de l'année : serveur (un titre par joueur) et affiche d'un joueur ───
-const W = 1000;
-const PAD = 40;
+// En largeur : Discord réduit beaucoup les images en hauteur
+const W = 1600;
+const PAD = 60;
 const TITLE = "Averia Serif Libre, Arimo, Arial, sans-serif";
 const TEXT = "Barlow, Arimo, Arial, sans-serif";
 const MEDIUM = "Barlow Medium, Arimo, Arial, sans-serif";
 
 const COLORS = {
     background: "#07060a",
-    bar: "#120f18",
     noSplash: "#1e1a26",
+    line: "rgba(236, 230, 218, 0.14)",
     text: "#ece6da",
     soft: "#d3cedb",
     muted: "#aaa4b6",
@@ -70,19 +71,14 @@ function shade(ctx, { x, y, w, h }, stops, horizontal = false) {
 // Remplit la zone sans déformer, champion au centre (image déjà centrée par Riot).
 // top : part de ce qui dépasse en hauteur retirée en haut
 function drawSplash(ctx, splash, { x, y, w, h }, top = 0) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    if (splash) {
-        const scale = Math.max(w / splash.width, h / splash.height);
-        const [sw, sh] = [splash.width * scale, splash.height * scale];
-        ctx.drawImage(splash, x + (w - sw) / 2, y + (h - sh) * top, sw, sh);
-    } else {
+    if (!splash) {
         ctx.fillStyle = COLORS.noSplash;
         ctx.fillRect(x, y, w, h);
+        return;
     }
-    ctx.restore();
+    const scale = Math.max(w / splash.width, h / splash.height);
+    const [sw, sh] = [w / scale, h / scale];
+    ctx.drawImage(splash, (splash.width - sw) / 2, (splash.height - sh) * top, sw, sh, x, y, w, h);
 }
 
 // Vignette arrondie : splash assombri en bas, pour le texte
@@ -146,109 +142,118 @@ function formatPeak({ current, peak }, tr) {
     return tr("year.peak", { rank: formatRank(peak), date: formatDay(peak.date, tr) });
 }
 
-// Nom du serveur suivi du point rouge, année à droite
-function drawHeader(ctx, guildName, year, tr) {
+// Nom du serveur suivi du point rouge
+function drawGuildName(ctx, guildName, maxWidth) {
     withShadow(ctx, () => {
-        const width = drawText(ctx, guildName, PAD, 66, { size: 42, family: TITLE, maxWidth: 620, minSize: 30 });
-        drawText(ctx, tr("year.title", { year }), W - PAD, 64, { size: 31, family: MEDIUM, align: "right" });
+        const width = drawText(ctx, guildName, PAD, 92, { size: 54, family: TITLE, maxWidth, minSize: 34 });
         ctx.shadowColor = COLORS.dot;
         ctx.fillStyle = COLORS.dot;
         ctx.beginPath();
-        ctx.arc(PAD + width + 13, 60, 6, 0, 2 * Math.PI);
+        ctx.arc(PAD + width + 16, 84, 8, 0, 2 * Math.PI);
         ctx.fill();
     });
 }
 
 // Chiffres en colonnes, libellé en dessous
-function drawNumbers(ctx, numbers, { y, columns, rowH = 0, size, labelSize, gap }, tr) {
-    const colW = (W - 2 * PAD) / columns;
+function drawNumbers(ctx, numbers, { x, y, colW, columns, rowH = 0, size }, tr) {
     numbers.forEach(([value, key], i) => {
-        const x = PAD + (i % columns) * colW;
+        const left = x + (i % columns) * colW;
         const top = y + Math.floor(i / columns) * rowH;
-        drawText(ctx, value, x, top, { size, family: TITLE, maxWidth: colW - 20, minSize: 30 });
-        drawText(ctx, tr(`year.labels.${key}`), x, top + gap, { size: labelSize, color: COLORS.muted, maxWidth: colW - 20, minSize: 18 });
+        drawText(ctx, value, left, top, { size, family: TITLE, maxWidth: colW - 20, minSize: 36 });
+        drawText(ctx, tr(`year.labels.${key}`), left, top + 38, { size: 28, color: COLORS.muted, maxWidth: colW - 20, minSize: 22 });
     });
 }
 
 // ─── Bilan du serveur ─────────────────────────────────────────────────────────
+// À gauche la plus grosse montée, à droite les totaux puis une ligne par joueur
 async function buildServerImage({ players, guildName, year, tr }) {
-    const GAP = 18;
-    const CARD_H = 226;
-    const CARD_W = (W - 2 * PAD - GAP) / 2;
-    const BAR_H = 172;
+    const HERO_W = 700;
+    const LIST_X = 740;
+    const LIST_W = W - LIST_X - PAD;
+    const LIST_Y = 206;
+    const BOTTOM = 66;
 
     const titles = assignTitles(players);
-    // Plus gros gain de LP de l'année, en grand au-dessus des titres
+    const rowH = Math.min(124, Math.max(96, 768 / titles.length));
+    const H = Math.max(1040, Math.round(LIST_Y + titles.length * rowH + BOTTOM));
+    // Plus gros gain de LP de l'année
     const climber = players.reduce((best, p) => (p.lpDiff > (best?.lpDiff ?? 0) ? p : best), null);
-    const cardsY = climber ? 556 : 112;
     const splashes = await loadSplashes(players.map((p) => p.champions[0].key));
     const splashOf = (player) => splashes.get(player.champions[0].key);
 
-    const canvas = createCanvas(W, cardsY + Math.ceil(titles.length / 2) * (CARD_H + GAP) + 10 + BAR_H);
+    const canvas = createCanvas(W, H);
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = COLORS.background;
-    ctx.fillRect(0, 0, W, canvas.height);
+    ctx.fillRect(0, 0, W, H);
 
-    if (climber) {
-        const box = { x: 160, y: 0, w: 840, h: 540 };
-        drawSplash(ctx, splashOf(climber), box);
-        shade(ctx, box, [[0, 1], [0.5, 0]], true);
-        shade(ctx, box, [[0, 0.35], [0.2, 0], [0.62, 0], [1, 1]]);
-        withShadow(ctx, () => {
-            const maxWidth = 560;
-            drawText(ctx, tr("year.climber"), PAD, 184, { size: 30, family: MEDIUM, color: COLORS.gold, maxWidth });
-            drawText(ctx, climber.name, PAD - 3, 286, { size: 108, family: TITLE, maxWidth, minSize: 48 });
-            drawText(ctx, formatLpDiff(climber.lpDiff, tr), PAD, 374, { size: 76, family: TITLE, color: COLORS.gold, maxWidth });
-            drawText(ctx, `${formatRank(climber.start)} → ${formatRank(climber.current)}`, PAD, 424, { size: 30, family: MEDIUM, maxWidth, minSize: 22 });
-        });
-    }
-    drawHeader(ctx, guildName, year, tr);
-
-    // Un titre par joueur, sur son champion le plus joué
-    titles.forEach(({ player, key, vars }, i) => {
-        const box = { x: PAD + (i % 2) * (CARD_W + GAP), y: cardsY + Math.floor(i / 2) * (CARD_H + GAP), w: CARD_W, h: CARD_H };
-        drawCard(ctx, splashOf(player), box, [[0, 0.3], [0.3, 0], [0.5, 0.6], [0.82, 0.95], [1, 0.95]]);
-
-        if (player.lpDiff != null) {
-            const lp = formatLpDiff(player.lpDiff, tr);
-            ctx.font = `30px ${MEDIUM}`;
-            const width = ctx.measureText(clean(lp)).width + 24;
-            roundedRectPath(ctx, box.x + CARD_W - 14 - width, box.y + 12, width, 42, 7);
-            ctx.fillStyle = veil(0.88);
-            ctx.fill();
-            drawText(ctx, lp, box.x + CARD_W - 26, box.y + 43, { size: 30, family: MEDIUM, color: lpColor(player.lpDiff), align: "right" });
-        }
-
-        const x = box.x + 18;
-        const maxWidth = CARD_W - 32;
-        const text = tr(`year.titles.${key}.text`, vars.day ? { ...vars, day: formatDay(vars.day, tr) } : vars);
-        drawText(ctx, tr(`year.titles.${key}.name`), x, box.y + 142, { size: 37, family: TITLE, maxWidth, minSize: 28 });
-        drawText(ctx, player.name, x, box.y + 176, { size: 27, family: MEDIUM, maxWidth });
-        drawText(ctx, text, x, box.y + 206, { size: 23, color: COLORS.soft, maxWidth, minSize: 18 });
+    const hero = { x: 0, y: 80, w: HERO_W, h: 960 }; // sous le nom du serveur
+    drawSplash(ctx, splashOf(climber ?? players[0]), hero);
+    shade(ctx, hero, [[0, 1], [0.2, 0], [0.42, 0], [0.68, 0.8], [1, 1]]);
+    shade(ctx, hero, [[0, 0], [0.7, 0], [1, 1]], true);
+    drawGuildName(ctx, guildName, 560);
+    withShadow(ctx, () => {
+        drawText(ctx, tr("year.title", { year }), PAD, 140, { size: 32, family: MEDIUM });
+        if (!climber) return;
+        const maxWidth = 600;
+        drawText(ctx, tr("year.climber"), PAD, 716, { size: 36, family: MEDIUM, color: COLORS.gold, maxWidth });
+        drawText(ctx, climber.name, PAD - 3, 824, { size: 116, family: TITLE, maxWidth, minSize: 48 });
+        drawText(ctx, formatLpDiff(climber.lpDiff, tr), PAD, 930, { size: 96, family: TITLE, color: COLORS.gold, maxWidth });
+        drawText(ctx, `${formatRank(climber.start)} → ${formatRank(climber.current)}`, PAD, 984, { size: 34, family: MEDIUM, maxWidth, minSize: 24 });
     });
 
     // Totaux du serveur
     const total = (key) => players.reduce((sum, p) => sum + p[key], 0);
     const number = (n) => n.toLocaleString(tr.locale);
-    const barY = canvas.height - BAR_H;
-    ctx.fillStyle = COLORS.bar;
-    ctx.fillRect(0, barY, W, BAR_H);
     drawNumbers(ctx, [
         [number(total("games")), "games"],
         [formatDuration(total("seconds"), tr), "played"],
         [number(total("kills")), "kills"],
         [number(total("deaths")), "deaths"],
-    ], { y: barY + 62, columns: 4, size: 52, labelSize: 25, gap: 32 }, tr);
-    drawText(ctx, formatSince(players, tr), PAD, canvas.height - 24, { size: 20, color: COLORS.muted });
+    ], { x: LIST_X, y: 98, colW: LIST_W / 4, columns: 4, size: 62 }, tr);
+
+    // Un titre par joueur, à côté de son champion le plus joué
+    const FACE = 80;
+    titles.forEach(({ player, key, vars }, i) => {
+        const y = LIST_Y + i * rowH;
+        const middle = y + rowH / 2;
+        ctx.fillStyle = COLORS.line;
+        ctx.fillRect(LIST_X, Math.round(y), LIST_W, 1);
+
+        ctx.save();
+        roundedRectPath(ctx, LIST_X, middle - FACE / 2, FACE, FACE, 12);
+        ctx.clip();
+        drawFace(ctx, splashOf(player), { x: LIST_X, y: middle - FACE / 2, w: FACE, h: FACE });
+        ctx.restore();
+
+        const x = LIST_X + FACE + 24;
+        let maxWidth = LIST_W - FACE - 24;
+        if (player.lpDiff != null) {
+            maxWidth -= 24 + drawText(ctx, formatLpDiff(player.lpDiff, tr), W - PAD, middle + 13, { size: 40, family: TITLE, color: lpColor(player.lpDiff), align: "right" });
+        }
+        const text = tr(`year.titles.${key}.text`, vars.day ? { ...vars, day: formatDay(vars.day, tr) } : vars);
+        const nameWidth = drawText(ctx, player.name, x, middle - 5, { size: 36, family: TITLE, maxWidth: maxWidth * 0.62, minSize: 26 });
+        drawText(ctx, tr(`year.titles.${key}.name`), x + nameWidth + 16, middle - 5, { size: 28, family: MEDIUM, color: COLORS.gold, maxWidth: maxWidth - nameWidth - 16, minSize: 20 });
+        drawText(ctx, text, x, middle + 31, { size: 27, color: COLORS.muted, maxWidth, minSize: 20 });
+    });
+
+    drawText(ctx, formatSince(players, tr), LIST_X, H - 26, { size: 22, color: COLORS.muted });
     return canvas.toBuffer("image/png");
 }
 
+// Visage du champion : carré pris en haut, au centre du splash art
+function drawFace(ctx, splash, { x, y, w, h }) {
+    if (!splash) return drawSplash(ctx, null, { x, y, w, h });
+    const side = splash.height * 0.56;
+    ctx.drawImage(splash, (splash.width - side) / 2, splash.height * 0.03, side, side, x, y, w, h);
+}
+
 // ─── Affiche d'un joueur ──────────────────────────────────────────────────────
+// Champion à droite, chiffres à gauche, champions les plus joués en bas
 async function buildPosterImage({ player, guildName, year, tr }) {
-    const H = 1396;
-    const HERO = { x: 0, y: 0, w: W, h: 900 };
-    const GAP = 16;
-    const CARD_W = (W - 2 * PAD - 2 * GAP) / 3;
+    const H = 1040;
+    const TEXT_W = 780;
+    const CARD_W = 330;
+    const GAP = 18;
 
     const top = player.champions.slice(0, 3);
     const splashes = await loadSplashes(top.map((c) => c.key));
@@ -258,46 +263,45 @@ async function buildPosterImage({ player, guildName, year, tr }) {
     ctx.fillStyle = COLORS.background;
     ctx.fillRect(0, 0, W, H);
 
-    drawSplash(ctx, splashes.get(top[0].key), HERO);
-    shade(ctx, HERO, [[0, 0.6], [0.14, 0], [0.42, 0], [0.76, 0.82], [1, 1]]);
-    drawHeader(ctx, guildName, year, tr);
+    const hero = { x: 480, y: 0, w: W - 480, h: H };
+    drawSplash(ctx, splashes.get(top[0].key), hero);
+    shade(ctx, hero, [[0, 1], [0.42, 0]], true);
+    shade(ctx, hero, [[0, 0.5], [0.14, 0], [0.6, 0], [1, 1]]);
+    drawGuildName(ctx, guildName, 800);
 
     withShadow(ctx, () => {
-        drawText(ctx, player.name, PAD - 4, 648, { size: 146, family: TITLE, maxWidth: W - 2 * PAD, minSize: 60 });
-
-        // Rang de départ → rang d'arrivée, pic en dessous, total de LP à droite
-        let maxWidth = W - 2 * PAD;
-        if (player.lpDiff != null) {
-            maxWidth -= 24 + drawText(ctx, formatLpDiff(player.lpDiff, tr), W - PAD, 754, { size: 92, family: TITLE, color: lpColor(player.lpDiff), align: "right" });
-        }
+        drawText(ctx, tr("year.title", { year }), W - PAD, 88, { size: 38, family: MEDIUM, align: "right" });
+        drawText(ctx, player.name, PAD - 4, 284, { size: 150, family: TITLE, maxWidth: TEXT_W, minSize: 64 });
+        // Rang de départ → rang d'arrivée, pic, puis total de LP
         const ranks = [player.start, player.current].filter(Boolean).map((r) => formatRank(r)).join(" → ");
-        drawText(ctx, player.current ? ranks : tr("year.unranked"), PAD, 718, { size: 33, family: MEDIUM, maxWidth, minSize: 22 });
-        if (player.current) drawText(ctx, formatPeak(player, tr), PAD, 754, { size: 25, color: COLORS.soft, maxWidth, minSize: 20 });
+        drawText(ctx, player.current ? ranks : tr("year.unranked"), PAD, 354, { size: 40, family: MEDIUM, maxWidth: TEXT_W, minSize: 28 });
+        if (player.current) drawText(ctx, formatPeak(player, tr), PAD, 396, { size: 30, color: COLORS.soft, maxWidth: TEXT_W });
+        if (player.lpDiff != null) drawText(ctx, formatLpDiff(player.lpDiff, tr), PAD, 510, { size: 112, family: TITLE, color: lpColor(player.lpDiff) });
     });
 
     const number = (n) => n.toLocaleString(tr.locale);
     const percent = (wins, games) => tr("year.percent", { value: Math.round((wins / games) * 100) });
-    drawNumbers(ctx, [
+    withShadow(ctx, () => drawNumbers(ctx, [
         [number(player.games), "games"],
         [formatDuration(player.seconds, tr), "played"],
         [percent(player.wins, player.games), "winrate"],
         [number(player.kills), "kills"],
         [number(player.deaths), "deaths"],
         [formatDuration(player.dead, tr), "dead"],
-    ], { y: 892, columns: 3, rowH: 126, size: 66, labelSize: 26, gap: 36 }, tr);
+    ], { x: PAD, y: 612, colW: 246, columns: 3, rowH: 114, size: 66 }, tr));
 
     // Champions les plus joués
     top.forEach((champion, i) => {
-        const box = { x: PAD + i * (CARD_W + GAP), y: 1096, w: CARD_W, h: 230 };
-        drawCard(ctx, splashes.get(champion.key), box, [[0, 0], [0.35, 0], [1, 0.94]]);
+        const box = { x: PAD + i * (CARD_W + GAP), y: 798, w: CARD_W, h: 178 };
+        drawCard(ctx, splashes.get(champion.key), box, [[0, 0], [0.3, 0], [0.62, 0.7], [1, 0.95]]);
         const maxWidth = CARD_W - 32;
         const games = tr("year.championGames", { count: champion.games });
         const wins = tr("year.championWins", { percent: percent(champion.wins, champion.games) });
-        drawText(ctx, champion.name, box.x + 16, box.y + 182, { size: 33, family: TITLE, maxWidth, minSize: 24 });
-        drawText(ctx, `${games}, ${wins}`, box.x + 16, box.y + 212, { size: 22, maxWidth, minSize: 18 });
+        drawText(ctx, champion.name, box.x + 16, box.y + 130, { size: 38, family: TITLE, maxWidth, minSize: 26 });
+        drawText(ctx, `${games}, ${wins}`, box.x + 16, box.y + 162, { size: 26, maxWidth, minSize: 20 });
     });
 
-    drawText(ctx, formatSince([player], tr), PAD, H - 26, { size: 20, color: COLORS.muted });
+    drawText(ctx, formatSince([player], tr), PAD, H - 24, { size: 22, color: COLORS.muted });
     return canvas.toBuffer("image/png");
 }
 

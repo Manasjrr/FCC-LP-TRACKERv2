@@ -577,9 +577,10 @@ async function buildDuoLaneThumbnails(entries, match, { singleEmbed = false, gro
 // ─── Envoi d'un message avec fichiers joints ─────────────────────────────────
 // Via l'API REST Discord avec axios (même principe que le graphique LP :
 // contourne les soucis d'upload de fichiers de discord.js / undici)
-async function sendMessageWithFiles(channelId, { embeds, components }, files) {
+async function sendMessageWithFiles(channelId, { content, embeds = [], components }, files) {
     const form = new FormData();
     form.append("payload_json", JSON.stringify({
+        content,
         embeds: embeds.map((e) => e.toJSON()),
         components: components.map((c) => c.toJSON()),
         attachments: files.map((f, id) => ({ id, filename: f.name })),
