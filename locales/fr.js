@@ -364,8 +364,6 @@ module.exports = {
     buttons: {
         refreshed: "🔄 **Cache actualisé !**\nRelance `/stats` pour voir les nouvelles données.",
         unknown: "❓ Bouton non reconnu : {id}",
-        lpChartTitle: "📊 Évolution du Rang",
-        lpChartDescription: "Graphique d'évolution pour **{riotId}**",
         noRankedGame: "❔ **{riotId}** n'a pas encore de game classée enregistrée.",
         matchDataNotFound: "❌ Les données du match sont introuvables.",
         share: "📢 Envoyer à tout le monde",
@@ -377,8 +375,15 @@ module.exports = {
     },
 
     graph: {
-        title: "HISTORIQUE ELO",
         notEnoughData: "Pas assez de données pour générer le graphique",
+        last: "Dernière game",
+        start: "Départ",
+        peak: "Pic :",
+        since: "depuis le {date}",
+        inactivity: "inactivité",
+        afterBreak: "après {days} jours sans SoloQ",
+        breakDays: "{days} jours sans SoloQ",
+        summary: ({ games, last, wins, percent }) => `${games} ${last ? "dernières " : ""}${plural(games, "game", "games")} : ${wins} ${plural(wins, "gagnée", "gagnées")}, soit ${percent} %`,
     },
 
     // ─── Note des joueurs ─────────────────────────────────────────────────────
@@ -535,8 +540,8 @@ module.exports = {
         messageTitle: "🎆 Bilan {year} du serveur",
         messageText: "Clique sur ton pseudo pour voir ton affiche de l'année.",
         since: "Games SoloQ depuis le {date}",
-        lpSince: "LP comptés depuis le {date}",
-        lpSinceTracked: "LP comptés depuis l'ajout de chacun au bot",
+        lpEstimated: "LP estimés avant le {date}",
+        lpEstimatedServer: "LP estimés (≈) avant l'ajout du joueur au bot",
         notFound: "❌ Aucune game cette année pour ce joueur.",
         hours: "{count} h",
         hoursMinutes: "{hours} h {minutes}",

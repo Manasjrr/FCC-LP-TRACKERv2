@@ -121,18 +121,20 @@ function formatDuration(seconds, tr) {
 
 // 372 → "+372 LP"
 const formatLpDiff = (diff, tr) => `${diff > 0 ? "+" : diff < 0 ? "-" : ""}${Math.abs(diff).toLocaleString(tr.locale)} LP`;
+// LP estimés en partie : "≈ +900 LP", à la dizaine
+const formatPlayerLp = ({ lpDiff, lpEstimated }, tr) => (lpEstimated ? `≈ ${formatLpDiff(Math.round(lpDiff / 10) * 10, tr)}` : formatLpDiff(lpDiff, tr));
 const lpColor = (diff) => (diff < 0 ? COLORS.down : COLORS.gold);
 
 const formatDay = (date, tr) => new Date(date).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" });
 
 const formatLongDay = (date, tr) => new Date(date).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "numeric", month: "long" });
 
-// Première game comptée ; les LP, eux, ne sont connus que depuis le suivi de chaque joueur
+// Première game comptée, et depuis quand les LP sont les vrais
 function formatSince(players, tr) {
     const since = tr("year.since", { date: formatLongDay(Math.min(...players.map((p) => p.firstGame)), tr) });
-    if (!players.some((p) => p.lpSince > p.firstGame)) return since;
-    const lpSince = players.length > 1 ? tr("year.lpSinceTracked") : tr("year.lpSince", { date: formatLongDay(players[0].lpSince, tr) });
-    return `${since}, ${lpSince}`;
+    if (!players.some((p) => p.lpEstimated)) return since;
+    const estimated = players.length > 1 ? tr("year.lpEstimatedServer") : tr("year.lpEstimated", { date: formatLongDay(players[0].lpSince, tr) });
+    return `${since}, ${estimated}`;
 }
 
 // "MASTER I" → "Master" (pas de division), "DIAMOND IV" → "Diamond IV"
@@ -145,9 +147,11 @@ function rankParts({ rank, lp }, lpColor = COLORS.text) {
 }
 
 // Rang de départ → rang d'arrivée
-function progressParts({ start, current }) {
+function progressParts({ start, current, lpEstimated }) {
     if (!start) return rankParts(current);
-    return [...rankParts(start), [" → ", COLORS.muted], ...rankParts(current)];
+    // Départ estimé : le rang seul, les LP seraient trop précis
+    const from = lpEstimated ? [["≈ ", COLORS.soft], rankParts(start)[0]] : rankParts(start);
+    return [...from, [" → ", COLORS.muted], ...rankParts(current)];
 }
 
 // Pic de l'année, sauf si le rang actuel est déjà le meilleur
@@ -228,7 +232,7 @@ async function buildServerImage({ players, guildName, year, tr }) {
         const maxWidth = 600;
         drawText(ctx, tr("year.climber"), PAD, 716, { size: 36, family: MEDIUM, color: COLORS.gold, maxWidth });
         drawText(ctx, climber.name, PAD - 3, 824, { size: 116, family: TITLE, maxWidth, minSize: 48 });
-        drawText(ctx, formatLpDiff(climber.lpDiff, tr), PAD, 930, { size: 96, family: TITLE, color: COLORS.gold, maxWidth });
+        drawText(ctx, formatPlayerLp(climber, tr), PAD, 930, { size: 96, family: TITLE, color: COLORS.gold, maxWidth });
         drawParts(ctx, progressParts(climber), PAD, 984, { size: 34, family: MEDIUM, maxWidth, minSize: 24 });
     });
 
@@ -259,7 +263,7 @@ async function buildServerImage({ players, guildName, year, tr }) {
         const x = LIST_X + FACE + 24;
         let maxWidth = LIST_W - FACE - 24;
         if (player.lpDiff != null) {
-            maxWidth -= 24 + drawText(ctx, formatLpDiff(player.lpDiff, tr), W - PAD, middle + 13, { size: 40, family: TITLE, color: lpColor(player.lpDiff), align: "right" });
+            maxWidth -= 24 + drawText(ctx, formatPlayerLp(player, tr), W - PAD, middle + 13, { size: 40, family: TITLE, color: lpColor(player.lpDiff), align: "right" });
         }
         const text = tr(`year.titles.${key}.text`, vars.day ? { ...vars, day: formatDay(vars.day, tr) } : vars);
         const nameWidth = drawText(ctx, player.name, x, middle - 5, { size: 36, family: TITLE, maxWidth: maxWidth * 0.62, minSize: 26 });
@@ -307,7 +311,7 @@ async function buildPosterImage({ player, guildName, year, tr }) {
         const progress = player.current ? progressParts(player) : [[tr("year.unranked"), COLORS.text]];
         drawParts(ctx, progress, PAD, 354, { size: 40, family: MEDIUM, maxWidth: TEXT_W, minSize: 28 });
         if (player.current) drawParts(ctx, peakParts(player, tr), PAD, 396, { size: 30, maxWidth: TEXT_W, minSize: 22 });
-        if (player.lpDiff != null) drawText(ctx, formatLpDiff(player.lpDiff, tr), PAD, 510, { size: 112, family: TITLE, color: lpColor(player.lpDiff) });
+        if (player.lpDiff != null) drawText(ctx, formatPlayerLp(player, tr), PAD, 510, { size: 112, family: TITLE, color: lpColor(player.lpDiff) });
     });
 
     const number = (n) => n.toLocaleString(tr.locale);
@@ -336,4 +340,9 @@ async function buildPosterImage({ player, guildName, year, tr }) {
     return canvas.toBuffer("image/png");
 }
 
-module.exports = { buildServerImage, buildPosterImage, byLpDiff };
+module.exports = {
+    buildServerImage, buildPosterImage, byLpDiff,
+    // Repris par le graphique LP (lpGraph.js)
+    TITLE, TEXT, MEDIUM, COLORS, RANK_COLORS, PAD,
+    veil, drawText, drawParts, drawSplash, shade, withShadow, loadSplash, formatLpDiff, lpColor, rankParts,
+};

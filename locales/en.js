@@ -363,8 +363,6 @@ module.exports = {
     buttons: {
         refreshed: "🔄 **Cache refreshed!**\nRun `/stats` again to see the new data.",
         unknown: "❓ Unknown button: {id}",
-        lpChartTitle: "📊 Rank evolution",
-        lpChartDescription: "Evolution graph for **{riotId}**",
         noRankedGame: "❔ **{riotId}** has no recorded ranked game yet.",
         matchDataNotFound: "❌ Match data not found.",
         share: "📢 Send to everyone",
@@ -376,8 +374,15 @@ module.exports = {
     },
 
     graph: {
-        title: "ELO HISTORY",
         notEnoughData: "Not enough data to generate the graph",
+        last: "Last game",
+        start: "Start",
+        peak: "Peak:",
+        since: "since {date}",
+        inactivity: "inactivity",
+        afterBreak: "after {days} days off",
+        breakDays: "{days} days off",
+        summary: ({ games, last, wins, percent }) => `${last ? "Last " : ""}${games} ${plural(games, "game", "games")}: ${wins} won, ${percent}%`,
     },
 
     // ─── Player rating ────────────────────────────────────────────────────────
@@ -534,8 +539,8 @@ module.exports = {
         messageTitle: "🎆 The server's {year} in review",
         messageText: "Click your name to see your poster of the year.",
         since: "SoloQ games since {date}",
-        lpSince: "LP counted since {date}",
-        lpSinceTracked: "LP counted since each player was added to the bot",
+        lpEstimated: "LP estimated before {date}",
+        lpEstimatedServer: "LP estimated (≈) before the player was added to the bot",
         notFound: "❌ No game this year for this player.",
         hours: "{count} h",
         hoursMinutes: "{hours} h {minutes}",
@@ -562,7 +567,7 @@ module.exports = {
             ghost: { name: "The ghost", text: "{days} days without SoloQ, then {games} games" },
             obsessed: { name: "The obsessed one", text: "{games} games with {champion}, out of {total}" },
             clock: { name: "The clock", text: "{count} of {games} games started between {from}:00 and {to}:00" },
-            versatile: { name: "The jack of all trades", text: "{champions} different champions in {games} games" },
+            versatile: { name: "The all-rounder", text: "{champions} different champions in {games} games" },
             balanced: { name: "The middle ground", text: "{wins} wins, {losses} losses" },
             onfire: { name: "The unstoppable one", text: "{count} wins in a row" },
             tilted: { name: "The tilted one", text: "{count} losses in a row" },

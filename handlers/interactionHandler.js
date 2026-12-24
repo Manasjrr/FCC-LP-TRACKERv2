@@ -1,5 +1,5 @@
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, MessageFlags } = require("discord.js");
-const { generateLPGraph } = require("../utils/graphUtils");
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, ModalBuilder, TextInputBuilder, TextInputStyle, StringSelectMenuBuilder, MessageFlags } = require("discord.js");
+const { generateLPGraph } = require("../utils/lpGraph");
 const { getPlayerMatches, createHistoryEmbedWithColors } = require("../utils/historyUtils");
 const { getPlayerById, getGuildPlayers } = require("../utils/playerUtils");
 const { computePlayerRating, getGuildRatingRanking, getRatingEvolution, getGameScoreDetails } = require("../utils/ratingUtils");
@@ -173,14 +173,8 @@ async function handleLPChart(interaction, tr) {
 
         const imageBuffer = await generateLPGraph(playerId, undefined, { tr });
 
-        const embed = new EmbedBuilder()
-            .setTitle(tr("buttons.lpChartTitle"))
-            .setDescription(tr("buttons.lpChartDescription", { riotId: player.riot_id }))
-            .setImage("attachment://rank-evolution.jpg")
-            .setColor(0x00ff88);
-
-        // ── Envoi via axios (bypass undici) ────────────────────────────────
-        await sendFileViaAxios(interaction, embed, imageBuffer, "rank-evolution.jpg");
+        // Image seule (le pseudo est dessus) : un embed l'afficherait plus petite
+        await sendFileViaAxios(interaction, null, imageBuffer, "lp.png");
 
     } catch (error) {
         logger.error("HANDLER", `Erreur graphique LP`, { error: error.message });

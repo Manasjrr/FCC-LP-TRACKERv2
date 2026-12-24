@@ -281,7 +281,8 @@ FCC-LP-TRACKERv2/
     ├── championUtils.js    # Champion names / ids / icons
     ├── thumbnailUtils.js   # Notification thumbnails (bot lane duo, group mosaic / animated GIF)
     ├── scoreboardUtils.js  # Scoreboard image of a game ("Detailed stats")
-    ├── graphUtils.js       # LP graph generation (Canvas)
+    ├── lpGraph.js          # LP graph (Canvas)
+    ├── lpEstimate.js       # Season start rank estimated for games played before tracking
     ├── fonts.js            # Registers the bundled font before any image is drawn
     ├── weeklyRecap.js      # Weekly recap builder and sender
     ├── apiUsage.js         # Riot API call counter + daily report in logs/api.log

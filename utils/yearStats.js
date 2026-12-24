@@ -1,6 +1,7 @@
 const { getGuildGames, isLongEnough, getRuns } = require("./recordsUtils");
 const { getChampionName, getChampionKey } = require("./championUtils");
 const { getRankOrder } = require("./rankUtils");
+const { estimateSeasonStart } = require("./lpEstimate");
 
 // ─── Stats du bilan de l'année ────────────────────────────────────────────────
 // Tout vient de match_history (SoloQ), joueurs suivis en ce moment sur le serveur.
@@ -66,7 +67,9 @@ function buildPlayerStats(games, from, to, rank) {
     const current = rank ?? (last ? { rank: last.rank_after, lp: last.lp_after ?? 0 } : null);
     const peakGame = maxBy(games.filter((g) => isRanked(g.rank_after)), (g) => getRankOrder(g.rank_after, g.lp_after ?? 0).totalScore);
     const first = games.find((g) => isRanked(g.rank_before));
-    const start = first ? { rank: first.rank_before, lp: first.lp_before ?? 0 } : null;
+    // Games d'avant le suivi : LP inconnus chez Riot, rang de départ estimé
+    const estimated = estimateSeasonStart(games);
+    const start = estimated ?? (first ? { rank: first.rank_before, lp: first.lp_before ?? 0 } : null);
     // LP de l'année : écart entre les deux rangs (une division = 100 LP), et non la
     // somme des games, qui ignore les LP perdus par inactivité
     const lpScore = (r) => getRankOrder(r.rank, r.lp).totalScore;
@@ -104,6 +107,7 @@ function buildPlayerStats(games, from, to, rank) {
         current,
         start,
         lpDiff,
+        lpEstimated: !!estimated,
         peak: peakGame ? { rank: peakGame.rank_after, lp: peakGame.lp_after ?? 0, date: peakGame.game_creation } : null,
         pause,
         hour,
