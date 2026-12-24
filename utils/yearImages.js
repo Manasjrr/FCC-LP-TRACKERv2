@@ -25,6 +25,11 @@ const COLORS = {
     down: "#f06246",
     dot: "#f06246",
 };
+// Couleur de chaque rang, dans l'ordre de getRankOrder (Iron = 1 … Challenger = 10)
+const RANK_COLORS = [
+    null, "#a89c98", "#cd8a5c", "#b9c6d3", "#f0b43c", "#4cc9c0",
+    "#35c97a", "#7d9dff", "#c47dff", "#ff5c5c", "#8fe3ff",
+];
 const veil = (alpha) => `rgba(7, 6, 10, ${alpha})`; // couleur du fond, transparente
 
 // Le canvas n'a pas toujours les espaces insécables (séparateur de milliers en français)
@@ -128,18 +133,38 @@ function formatSince(players, tr) {
 }
 
 // "MASTER I" → "Master" (pas de division), "DIAMOND IV" → "Diamond IV"
-function formatRank({ rank, lp }, withLp = true) {
+// → morceaux [texte, couleur] : le rang dans sa couleur, puis les LP
+function rankParts({ rank, lp }, lpColor = COLORS.text) {
     const [tier, division] = rank.split(" ");
+    const { order } = getRankOrder(rank);
     const name = tier[0] + tier.slice(1).toLowerCase();
-    const isApex = getRankOrder(rank).order >= 8;
-    return `${name}${division && !isApex ? ` ${division}` : ""}${withLp ? ` ${lp} LP` : ""}`;
+    return [[division && order < 8 ? `${name} ${division}` : name, RANK_COLORS[order] ?? COLORS.text], [` ${lp} LP`, lpColor]];
+}
+
+// Rang de départ → rang d'arrivée
+function progressParts({ start, current }) {
+    if (!start) return rankParts(current);
+    return [...rankParts(start), [" → ", COLORS.muted], ...rankParts(current)];
 }
 
 // Pic de l'année, sauf si le rang actuel est déjà le meilleur
-function formatPeak({ current, peak }, tr) {
+function peakParts({ current, peak }, tr) {
     const score = (r) => getRankOrder(r.rank, r.lp).totalScore;
-    if (!peak || score(peak) <= score(current)) return tr("year.atPeak");
-    return tr("year.peak", { rank: formatRank(peak), date: formatDay(peak.date, tr) });
+    if (!peak || score(peak) <= score(current)) return [[tr("year.atPeak"), COLORS.soft]];
+    const [before, after] = tr("year.peak", { rank: "|", date: formatDay(peak.date, tr) }).split("|");
+    return [[before, COLORS.soft], ...rankParts(peak, COLORS.soft), [after, COLORS.soft]];
+}
+
+// Texte en plusieurs couleurs sur une ligne ; réduit la police pour tenir dans maxWidth
+function drawParts(ctx, parts, x, y, { size, family = TEXT, maxWidth, minSize }) {
+    const width = () => parts.reduce((sum, [text]) => sum + ctx.measureText(clean(text)).width, 0);
+    ctx.font = `${size}px ${family}`;
+    while (size > minSize && width() > maxWidth) ctx.font = `${--size}px ${family}`;
+    for (const [text, color] of parts) {
+        ctx.fillStyle = color;
+        ctx.fillText(clean(text), x, y);
+        x += ctx.measureText(clean(text)).width;
+    }
 }
 
 // Nom du serveur suivi du point rouge
@@ -164,6 +189,9 @@ function drawNumbers(ctx, numbers, { x, y, colW, columns, rowH = 0, size }, tr) 
     });
 }
 
+// Du plus gros gain de LP au plus petit, non classés à la fin
+const byLpDiff = (a, b) => (b.lpDiff ?? -Infinity) - (a.lpDiff ?? -Infinity) || 0;
+
 // ─── Bilan du serveur ─────────────────────────────────────────────────────────
 // À gauche la plus grosse montée, à droite les totaux puis une ligne par joueur
 async function buildServerImage({ players, guildName, year, tr }) {
@@ -173,7 +201,7 @@ async function buildServerImage({ players, guildName, year, tr }) {
     const LIST_Y = 206;
     const BOTTOM = 66;
 
-    const titles = assignTitles(players);
+    const titles = assignTitles(players).sort((a, b) => byLpDiff(a.player, b.player));
     const rowH = Math.min(124, Math.max(96, 768 / titles.length));
     const H = Math.max(1040, Math.round(LIST_Y + titles.length * rowH + BOTTOM));
     // Plus gros gain de LP de l'année
@@ -198,7 +226,7 @@ async function buildServerImage({ players, guildName, year, tr }) {
         drawText(ctx, tr("year.climber"), PAD, 716, { size: 36, family: MEDIUM, color: COLORS.gold, maxWidth });
         drawText(ctx, climber.name, PAD - 3, 824, { size: 116, family: TITLE, maxWidth, minSize: 48 });
         drawText(ctx, formatLpDiff(climber.lpDiff, tr), PAD, 930, { size: 96, family: TITLE, color: COLORS.gold, maxWidth });
-        drawText(ctx, `${formatRank(climber.start)} → ${formatRank(climber.current)}`, PAD, 984, { size: 34, family: MEDIUM, maxWidth, minSize: 24 });
+        drawParts(ctx, progressParts(climber), PAD, 984, { size: 34, family: MEDIUM, maxWidth, minSize: 24 });
     });
 
     // Totaux du serveur
@@ -273,9 +301,9 @@ async function buildPosterImage({ player, guildName, year, tr }) {
         drawText(ctx, tr("year.title", { year }), W - PAD, 88, { size: 38, family: MEDIUM, align: "right" });
         drawText(ctx, player.name, PAD - 4, 284, { size: 150, family: TITLE, maxWidth: TEXT_W, minSize: 64 });
         // Rang de départ → rang d'arrivée, pic, puis total de LP
-        const ranks = [player.start, player.current].filter(Boolean).map((r) => formatRank(r)).join(" → ");
-        drawText(ctx, player.current ? ranks : tr("year.unranked"), PAD, 354, { size: 40, family: MEDIUM, maxWidth: TEXT_W, minSize: 28 });
-        if (player.current) drawText(ctx, formatPeak(player, tr), PAD, 396, { size: 30, color: COLORS.soft, maxWidth: TEXT_W });
+        const progress = player.current ? progressParts(player) : [[tr("year.unranked"), COLORS.text]];
+        drawParts(ctx, progress, PAD, 354, { size: 40, family: MEDIUM, maxWidth: TEXT_W, minSize: 28 });
+        if (player.current) drawParts(ctx, peakParts(player, tr), PAD, 396, { size: 30, maxWidth: TEXT_W, minSize: 22 });
         if (player.lpDiff != null) drawText(ctx, formatLpDiff(player.lpDiff, tr), PAD, 510, { size: 112, family: TITLE, color: lpColor(player.lpDiff) });
     });
 
@@ -305,4 +333,4 @@ async function buildPosterImage({ player, guildName, year, tr }) {
     return canvas.toBuffer("image/png");
 }
 
-module.exports = { buildServerImage, buildPosterImage };
+module.exports = { buildServerImage, buildPosterImage, byLpDiff };

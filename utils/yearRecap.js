@@ -1,6 +1,6 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require("discord.js");
 const { getYearStats } = require("./yearStats");
-const { buildServerImage, buildPosterImage } = require("./yearImages");
+const { buildServerImage, buildPosterImage, byLpDiff } = require("./yearImages");
 const { findRecapChannel } = require("./recapChannel");
 const { sendFileViaAxios } = require("./sendFile");
 const { getTranslator, getTranslatorForLanguage } = require("./i18n");
@@ -56,7 +56,7 @@ async function buildYearMessage(guildId, guildName, year, tr, options) {
     if (!players.length) return null;
 
     const buffer = await buildServerImage({ players, guildName, year, tr });
-    const buttons = players.map((p) => new ButtonBuilder()
+    const buttons = [...players].sort(byLpDiff).map((p) => new ButtonBuilder()
         .setCustomId(`bilan|${year}|${p.id}|${tr.lang}`)
         .setLabel(p.name.slice(0, 80))
         .setStyle(ButtonStyle.Secondary));
