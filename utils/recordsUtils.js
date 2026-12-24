@@ -15,7 +15,6 @@ const MIN_GAMES_TO_ANNOUNCE = 50;
 const RECORDS = [
     { key: "kills", emoji: "⚔️", value: (g) => g.kills },
     { key: "deaths", emoji: "💀", value: (g) => g.deaths },
-    { key: "assists", emoji: "🤝", value: (g) => g.assists },
     { key: "bestScore", emoji: "🌟", value: (g) => g.score },
     { key: "worstScore", emoji: "🗑️", value: (g) => g.score, lowest: true },
     { key: "damage", emoji: "💥", value: (g) => g.damage_to_champions },
@@ -188,7 +187,8 @@ function formatShortValue(key, value, tr) {
     return value.toLocaleString(tr.locale);
 }
 
-function buildRecordsCards(guildId, tr) {
+// → { cards, footer } pour l'image (utils/recordsImage.js)
+function buildRecordsCards(guildId, guildName, tr) {
     const games = getGuildGames(guildId);
     const cards = [];
 
@@ -197,10 +197,12 @@ function buildRecordsCards(guildId, tr) {
         if (!best) continue;
         const { game } = best;
         cards.push({
-            label: tr(`records.shortNames.${record.key}`),
+            key: record.key,
+            win: Boolean(game.win),
+            label: tr(`records.names.${record.key}`),
             value: formatShortValue(record.key, best.value, tr),
             player: game.riot_id.split("#")[0],
-            detail: `${game.kills}/${game.deaths}/${game.assists} · ${tr(game.win ? "records.win" : "records.loss")}`,
+            detail: formatGame(game, tr),
             championName: game.champion_name,
         });
     }
@@ -212,14 +214,16 @@ function buildRecordsCards(guildId, tr) {
         const [start, end] = [run.games[0], run.games.at(-1)].map((g) =>
             new Date(g.game_creation).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" }));
         cards.push({
-            label: tr(`records.shortNames.${streak.key}`),
+            key: streak.key,
+            label: tr(`records.names.${streak.key}`),
             value: run.games.length.toLocaleString(tr.locale),
             player: run.riot_id.split("#")[0],
             detail: tr("records.period", { start, end }),
             profileIconId: getProfileIconId(run.player_id),
         });
     }
-    return cards;
+    const count = games.length.toLocaleString(tr.locale);
+    return { cards, footer: tr("records.image.footer", { guild: guildName, count, minutes: MIN_RECORD_DURATION / 60 }) };
 }
 
 // ─── Records battus par une game ──────────────────────────────────────────────

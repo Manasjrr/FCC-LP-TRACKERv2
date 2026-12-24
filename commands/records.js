@@ -1,4 +1,4 @@
-const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
+const { SlashCommandBuilder } = require("discord.js");
 const { buildRecordsMessage, buildRecordsCards } = require("../utils/recordsUtils");
 const { buildRecordsImage } = require("../utils/recordsImage");
 const { sendFileViaAxios } = require("../utils/sendFile");
@@ -24,9 +24,9 @@ module.exports = {
 
         // Image ; si elle échoue, la version texte part à la place
         try {
-            const image = await buildRecordsImage(buildRecordsCards(interaction.guildId, tr), getPatchVersion());
-            const embed = EmbedBuilder.from(message.embeds[0]).setDescription(null).setImage(`attachment://${IMAGE_NAME}`);
-            await sendFileViaAxios(interaction, embed, image, IMAGE_NAME, message.components);
+            const image = await buildRecordsImage(buildRecordsCards(interaction.guildId, interaction.guild.name, tr), getPatchVersion(), tr);
+            // Image seule : un embed l'afficherait plus petite
+            await sendFileViaAxios(interaction, null, image, IMAGE_NAME, message.components);
         } catch (error) {
             logger.warn("COMMAND", "Image des records impossible, version texte envoyée", { error: error.message });
             await interaction.editReply(message);

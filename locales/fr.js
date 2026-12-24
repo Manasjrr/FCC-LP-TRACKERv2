@@ -169,12 +169,16 @@ module.exports = {
 
     records: {
         title: "🏅 Records du serveur",
+        image: {
+            glory: "La gloire",
+            shame: "La honte",
+            footer: "{guild}, records sur {count} games SoloQ. Moins de {minutes} min : ignorées, sauf pour les séries.",
+        },
         viewGame: "Voir la game",
         viewGameOf: "La game de {player}",
         shortNames: {
             kills: "Kills",
             deaths: "Morts",
-            assists: "Assists",
             bestScore: "Meilleure note",
             worstScore: "Pire note",
             damage: "Dégâts",
@@ -194,7 +198,6 @@ module.exports = {
         names: {
             kills: "Le plus de kills",
             deaths: "Le plus de morts",
-            assists: "Le plus d'assists",
             bestScore: "Meilleure note",
             worstScore: "Pire note",
             damage: "Le plus de dégâts",
@@ -206,7 +209,6 @@ module.exports = {
         values: {
             kills: "{value} kills",
             deaths: "{value} morts",
-            assists: "{value} assists",
             bestScore: "{value}/100",
             worstScore: "{value}/100",
             damage: "{value} dégâts",
