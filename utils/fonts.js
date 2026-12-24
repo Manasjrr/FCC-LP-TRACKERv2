@@ -12,7 +12,10 @@ const FONTS_DIR = path.join(__dirname, "..", "assets", "fonts");
 try {
     registerFont(path.join(FONTS_DIR, "Arimo-Regular.ttf"), { family: "Arimo" });
     registerFont(path.join(FONTS_DIR, "Arimo-Bold.ttf"), { family: "Arimo", weight: "bold" });
-    registerFont(path.join(FONTS_DIR, "Anton-Regular.ttf"), { family: "Anton" }); // gros titres du bilan de l'année
+    // Bilan de l'année : titres, puis texte normal et demi-gras
+    registerFont(path.join(FONTS_DIR, "AveriaSerifLibre-Regular.ttf"), { family: "Averia Serif Libre" });
+    registerFont(path.join(FONTS_DIR, "Barlow-Regular.ttf"), { family: "Barlow" });
+    registerFont(path.join(FONTS_DIR, "Barlow-Medium.ttf"), { family: "Barlow Medium" });
 } catch (error) {
     logger.error("CANVAS", `Échec chargement des polices`, { error: error.message });
 }

@@ -5,7 +5,7 @@ const { findRecapChannel } = require("./recapChannel");
 const { sendFileViaAxios } = require("./sendFile");
 const { getTranslator, getTranslatorForLanguage } = require("./i18n");
 const { getSoloQData } = require("../services/riotApiService");
-const { getPatchVersion, sendMessageWithFiles } = require("../services/monitoringService");
+const { sendMessageWithFiles } = require("../services/monitoringService");
 const logger = require("./loggers");
 
 // ─── Bilan de l'année ─────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ async function buildYearMessage(guildId, guildName, year, tr, options) {
     const players = getYearStats(guildId, year, options).slice(0, MAX_PLAYERS);
     if (!players.length) return null;
 
-    const buffer = await buildServerImage({ players, guildName, year, tr, patchVersion: getPatchVersion() });
+    const buffer = await buildServerImage({ players, guildName, year, tr });
     const buttons = players.map((p) => new ButtonBuilder()
         .setCustomId(`bilan|${year}|${p.id}|${tr.lang}`)
         .setLabel(p.name.slice(0, 80))
@@ -131,7 +131,7 @@ async function handleYearButton(interaction) {
     if (!player) return interaction.editReply({ content: tr("year.notFound") });
 
     const image = await buildPosterImage({
-        player, guildName: interaction.guild?.name ?? "", year, tr, patchVersion: getPatchVersion(),
+        player, guildName: interaction.guild?.name ?? "", year, tr,
     });
     const embed = new EmbedBuilder().setColor(COLOR).setImage("attachment://affiche.png");
     const components = shared ? [] : [new ActionRowBuilder().addComponents(

@@ -222,7 +222,7 @@ FCC-LP-TRACKERv2/
 ├── logs/             # Log files: one per day, errors.log, api.log (auto-generated, never committed)
 │
 ├── assets/
-│   └── fonts/        # Arimo and Anton fonts (SIL OFL) used for the generated images
+│   └── fonts/        # Arimo, Averia Serif Libre and Barlow fonts (SIL OFL) used for the generated images
 │
 ├── cache/
 │   ├── ttlCache.js       # Bounded in-memory cache (expiration + max size, LRU)
