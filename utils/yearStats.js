@@ -100,6 +100,7 @@ function buildPlayerStats(games, from, to, rank) {
         champions: [...champions.values()].sort((a, b) => b.games - a.games || b.wins - a.wins),
         lostCarry: maxBy(games.filter((g) => !g.win && isLongEnough(g)), (g) => g.kills),
         firstGame: games[0].game_creation,
+        lpSince: first?.game_creation ?? null, // LP inconnus avant le suivi du joueur
         current,
         start,
         lpDiff,

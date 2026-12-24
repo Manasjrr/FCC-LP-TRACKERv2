@@ -125,11 +125,14 @@ const lpColor = (diff) => (diff < 0 ? COLORS.down : COLORS.gold);
 
 const formatDay = (date, tr) => new Date(date).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "2-digit", month: "2-digit" });
 
+const formatLongDay = (date, tr) => new Date(date).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "numeric", month: "long" });
+
+// Première game comptée ; les LP, eux, ne sont connus que depuis le suivi de chaque joueur
 function formatSince(players, tr) {
-    const first = Math.min(...players.map((p) => p.firstGame));
-    return tr("year.since", {
-        date: new Date(first).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "numeric", month: "long", year: "numeric" }),
-    });
+    const since = tr("year.since", { date: formatLongDay(Math.min(...players.map((p) => p.firstGame)), tr) });
+    if (!players.some((p) => p.lpSince > p.firstGame)) return since;
+    const lpSince = players.length > 1 ? tr("year.lpSinceTracked") : tr("year.lpSince", { date: formatLongDay(players[0].lpSince, tr) });
+    return `${since}, ${lpSince}`;
 }
 
 // "MASTER I" → "Master" (pas de division), "DIAMOND IV" → "Diamond IV"

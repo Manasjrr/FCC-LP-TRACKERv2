@@ -327,7 +327,8 @@ function computePlayerRating(playerId, { before } = {}) {
     // ── Résultats (20) ────────────────────────────────────────────────────────
     const wins = matches.filter((m) => m.win).length;
     const winrate = wins / games;
-    const avgLp = average(matches.map((m) => m.lp_change ?? 0));
+    // lp_change null : game d'avant le suivi, LP inconnus
+    const avgLp = average(matches.map((m) => m.lp_change).filter(isNum)) ?? 0;
     const winratePoints = WINRATE_MAX * scale(winrate, [0.35, 0.65]);
     const lpPoints = LP_MAX * scale(avgLp, [-10, 10]);
 

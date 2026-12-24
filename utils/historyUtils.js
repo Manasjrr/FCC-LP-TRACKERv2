@@ -56,10 +56,11 @@ function createHistoryEmbedWithColors(player, matches, requestedCount, tr) {
 
         const winIcon = match.win ? '🟢' : '🔴';
         const kdaRatio = match.deaths > 0 ? ((match.kills + match.assists) / match.deaths).toFixed(1) : '∞';
-        const lpChange = match.lp_change > 0 ? `+${match.lp_change}` : `${match.lp_change}`;
+        // LP inconnus (null) pour les games d'avant le suivi
+        const lpText = match.lp_change == null ? '' : ` **${match.lp_change > 0 ? '+' : ''}${match.lp_change} LP**`;
 
         // 🎯 PLUS EXPLICITE POUR LE KDA
-        return `${winIcon} **${match.champion_name}** ${kda} \`KDA: ${kdaRatio}\` **${lpChange} LP** • ${timeAgo}`;
+        return `${winIcon} **${match.champion_name}** ${kda} \`KDA: ${kdaRatio}\`${lpText} • ${timeAgo}`;
     });
 
     // DÉCOUPAGE EN PLUSIEURS FIELDS (limite Discord : 1024 caractères par field)

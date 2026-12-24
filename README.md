@@ -260,6 +260,7 @@ FCC-LP-TRACKERv2/
 │
 ├── scripts/
 │   ├── backupDb.js            # Verified database backup, keeps the last 7 (run nightly by cron)
+│   ├── importOldGames.js      # Imports this year's games played before a player was tracked (LP unknown)
 │   ├── backfillMatchStats.js  # One-off backfill of detailed / timeline stats for older games
 │   └── testFlexNotif.js       # Sends a fake Flex notification on a test server
 │

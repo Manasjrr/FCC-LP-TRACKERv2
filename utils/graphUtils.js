@@ -82,7 +82,7 @@ function fetchHistory(playerId, limit) {
     if (!global.db) throw new Error('global.db non initialisé');
     return global.db.prepare(
         `SELECT rank_after, lp_after, win, lp_change, game_creation
-     FROM match_history WHERE player_id = ? AND is_remake = 0
+     FROM match_history WHERE player_id = ? AND is_remake = 0 AND lp_change IS NOT NULL
      ORDER BY game_creation DESC LIMIT ?`
     ).all(playerId, limit).reverse();
 }
@@ -97,7 +97,7 @@ function fetchAllTimeBounds(playerId) {
     if (!global.db) return null;
 
     const rows = global.db.prepare(
-        `SELECT rank_after, lp_after FROM match_history WHERE player_id = ?`
+        `SELECT rank_after, lp_after FROM match_history WHERE player_id = ? AND lp_change IS NOT NULL`
     ).all(playerId);
 
     if (!rows.length) return null;
