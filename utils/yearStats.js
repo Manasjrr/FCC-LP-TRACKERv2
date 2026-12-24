@@ -48,7 +48,7 @@ function getStoredDetails(playerId, from, to) {
 }
 
 // games : games d'un joueur, dans l'ordre · rank : { rank, lp } au moment de l'envoi (facultatif)
-function buildPlayerStats(games, from, to, rank) {
+function buildPlayerStats(games, { season, from, to, rank }) {
     const { player_id: id, riot_id } = games[0];
     const sum = (key) => games.reduce((total, g) => total + (g[key] ?? 0), 0);
     const wins = games.filter((g) => g.win).length;
@@ -67,9 +67,11 @@ function buildPlayerStats(games, from, to, rank) {
     const current = rank ?? (last ? { rank: last.rank_after, lp: last.lp_after ?? 0 } : null);
     const peakGame = maxBy(games.filter((g) => isRanked(g.rank_after)), (g) => getRankOrder(g.rank_after, g.lp_after ?? 0).totalScore);
     const first = games.find((g) => isRanked(g.rank_before));
-    // Games d'avant le suivi : LP inconnus chez Riot, rang de départ estimé
-    const estimated = estimateSeasonStart(games);
-    const start = estimated ?? (first ? { rank: first.rank_before, lp: first.lp_before ?? 0 } : null);
+    // Rang de départ : celui de la fin de la saison d'avant. Pas classé alors : le premier
+    // de l'année, estimé si le bot ne suivait pas encore le joueur
+    const lastSeason = global.db.prepare("SELECT rank, lp FROM season_ranks WHERE player_id = ? AND season = ?").get(id, season - 1);
+    const estimated = lastSeason ? null : estimateSeasonStart(games);
+    const start = lastSeason ?? estimated ?? (first ? { rank: first.rank_before, lp: first.lp_before ?? 0 } : null);
     // LP de l'année : écart entre les deux rangs (une division = 100 LP), et non la
     // somme des games, qui ignore les LP perdus par inactivité
     const lpScore = (r) => getRankOrder(r.rank, r.lp).totalScore;
@@ -108,6 +110,7 @@ function buildPlayerStats(games, from, to, rank) {
         start,
         lpDiff,
         lpEstimated: !!estimated,
+        lpSeason: lastSeason ? season - 1 : null,
         peak: peakGame ? { rank: peakGame.rank_after, lp: peakGame.lp_after ?? 0, date: peakGame.game_creation } : null,
         pause,
         hour,
@@ -132,7 +135,7 @@ function getYearStats(guildId, year, { until, ranks = {} } = {}) {
         byPlayer.get(game.player_id).push(game);
     }
     return [...byPlayer.values()]
-        .map((games) => buildPlayerStats(games, from, to, ranks[games[0].player_id]))
+        .map((games) => buildPlayerStats(games, { season: year, from, to, rank: ranks[games[0].player_id] }))
         .sort((a, b) => b.games - a.games);
 }
 

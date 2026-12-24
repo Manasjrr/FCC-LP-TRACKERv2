@@ -129,12 +129,16 @@ const formatDay = (date, tr) => new Date(date).toLocaleDateString(tr.locale, { t
 
 const formatLongDay = (date, tr) => new Date(date).toLocaleDateString(tr.locale, { timeZone: "Europe/Paris", day: "numeric", month: "long" });
 
-// Première game comptée, et depuis quand les LP sont les vrais
+// Première game comptée, et d'où partent les LP
 function formatSince(players, tr) {
     const since = tr("year.since", { date: formatLongDay(Math.min(...players.map((p) => p.firstGame)), tr) });
-    if (!players.some((p) => p.lpEstimated)) return since;
-    const estimated = players.length > 1 ? tr("year.lpEstimatedServer") : tr("year.lpEstimated", { date: formatLongDay(players[0].lpSince, tr) });
-    return `${since}, ${estimated}`;
+    const parts = [since];
+    const season = players.find((p) => p.lpSeason)?.lpSeason;
+    if (season) parts.push(tr("year.lpSeason", { season }));
+    if (players.some((p) => p.lpEstimated)) {
+        parts.push(season ? tr("year.lpEstimatedSome") : players.length > 1 ? tr("year.lpEstimatedServer") : tr("year.lpEstimated", { date: formatLongDay(players[0].lpSince, tr) }));
+    }
+    return parts.join(", ");
 }
 
 // "MASTER I" → "Master" (pas de division), "DIAMOND IV" → "Diamond IV"
@@ -271,7 +275,7 @@ async function buildServerImage({ players, guildName, year, tr }) {
         drawText(ctx, text, x, middle + 31, { size: 27, color: COLORS.muted, maxWidth, minSize: 20 });
     });
 
-    drawText(ctx, formatSince(players, tr), LIST_X, H - 26, { size: 22, color: COLORS.muted });
+    drawText(ctx, formatSince(players, tr), LIST_X, H - 26, { size: 22, color: COLORS.muted, maxWidth: LIST_W, minSize: 18 });
     return canvas.toBuffer("image/png");
 }
 

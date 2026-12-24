@@ -109,6 +109,20 @@ function initDB(db) {
     db.prepare(`CREATE INDEX IF NOT EXISTS idx_match_history_match_id
         ON match_history (match_id)`).run();
 
+    // ── Rang final de chaque saison ───────────────────────────────────────────
+    // Départ du bilan de l'année suivante. Rempli par scripts/setSeasonRank.js
+    // (Riot ne donne pas les anciens rangs)
+    db.prepare(`
+        CREATE TABLE IF NOT EXISTS season_ranks (
+            player_id INTEGER,
+            season    INTEGER,
+            rank      TEXT NOT NULL,
+            lp        INTEGER NOT NULL,
+            PRIMARY KEY (player_id, season),
+            FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
+        )
+    `).run();
+
     // ── Migrations ────────────────────────────────────────────────────────────
     runMigrations(db);
 
