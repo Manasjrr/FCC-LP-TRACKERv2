@@ -8,6 +8,7 @@ const { TITLE, TEXT, MEDIUM, COLORS, PAD, drawText, drawSplash, shade, withShado
 // avec son champion ; les autres en liste.
 //
 // La game la plus longue va à gauche si elle est gagnée, à droite si elle est perdue.
+// Les séries restent toujours en dernière ligne.
 //
 // cards = [{ key, win, label, value, player, detail, championName | profileIconId }]
 // (championName : record d'une game · profileIconId : série, photo de profil du joueur)
@@ -16,8 +17,8 @@ const ROW_H = 112;
 const FACE = 76;
 const LIST_BOTTOM = 990;
 const SIDES = [
-    { title: "glory", color: COLORS.gold, x: 0, w: 770, left: PAD, right: 760, keys: ["bestScore", "kills", "damage", "vision", "winStreak", "duration"] },
-    { title: "shame", color: COLORS.down, x: 810, w: 790, left: 830, right: W - PAD, keys: ["deaths", "timeDead", "questionPings", "worstScore", "lossStreak", "duration"] },
+    { title: "glory", color: COLORS.gold, x: 0, w: 770, left: PAD, right: 760, keys: ["bestScore", "kills", "damage", "vision", "duration", "winStreak"] },
+    { title: "shame", color: COLORS.down, x: 810, w: 790, left: 830, right: W - PAD, keys: ["deaths", "timeDead", "questionPings", "worstScore", "duration", "lossStreak"] },
 ];
 
 // Une image indisponible n'empêche pas les records
