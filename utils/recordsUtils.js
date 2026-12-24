@@ -15,12 +15,15 @@ const MIN_GAMES_TO_ANNOUNCE = 50;
 const RECORDS = [
     { key: "kills", emoji: "⚔️", value: (g) => g.kills },
     { key: "deaths", emoji: "💀", value: (g) => g.deaths },
+    { key: "timeDead", emoji: "⚰️", value: (g) => g.time_dead || null },
+    { key: "questionPings", emoji: "❓", value: (g) => g.question_pings || null },
     { key: "bestScore", emoji: "🌟", value: (g) => g.score },
     { key: "worstScore", emoji: "🗑️", value: (g) => g.score, lowest: true },
     { key: "damage", emoji: "💥", value: (g) => g.damage_to_champions },
     { key: "vision", emoji: "👁️", value: (g) => g.vision_score },
     { key: "duration", emoji: "⏱️", value: (g) => g.match_duration },
 ];
+const TIMES = new Set(["duration", "timeDead"]); // en secondes, affichés « 54 min 31 »
 const STREAKS = [
     { key: "winStreak", emoji: "🔥", win: 1 },
     { key: "lossStreak", emoji: "🧊", win: 0 },
@@ -40,7 +43,9 @@ function getGuildGames(guildId, { from = 0, to = Number.MAX_SAFE_INTEGER } = {})
         .join(", ");
 
     const games = global.db.prepare(`
-        SELECT ${gameColumns}, p.riot_id, p.puuid
+        SELECT ${gameColumns}, p.riot_id, p.puuid,
+            json_extract(mh.participant_json, '$.totalTimeSpentDead') AS time_dead,
+            json_extract(mh.participant_json, '$.enemyMissingPings') AS question_pings
         FROM match_history mh
         JOIN players p ON p.id = mh.player_id
         JOIN player_guilds pg ON pg.player_id = p.id
@@ -99,7 +104,7 @@ function findLongestRun(runs, win) {
 
 // ─── Mise en forme ────────────────────────────────────────────────────────────
 function formatValue(key, value, tr) {
-    if (key === "duration") return tr("records.values.duration", { value: Math.floor(value / 60), seconds: String(value % 60).padStart(2, "0") });
+    if (TIMES.has(key)) return tr(`records.values.${key}`, { value: Math.floor(value / 60), seconds: String(value % 60).padStart(2, "0") });
     return tr(`records.values.${key}`, { value: value.toLocaleString(tr.locale) });
 }
 
@@ -183,7 +188,7 @@ function getProfileIconId(playerId) {
 }
 
 function formatShortValue(key, value, tr) {
-    if (key === "duration" || key === "bestScore" || key === "worstScore") return formatValue(key, value, tr);
+    if (TIMES.has(key) || key === "bestScore" || key === "worstScore") return formatValue(key, value, tr);
     return value.toLocaleString(tr.locale);
 }
 

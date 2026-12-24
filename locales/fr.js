@@ -179,6 +179,8 @@ module.exports = {
         shortNames: {
             kills: "Kills",
             deaths: "Morts",
+            timeDead: "Temps passé mort",
+            questionPings: "Pings « ? »",
             bestScore: "Meilleure note",
             worstScore: "Pire note",
             damage: "Dégâts",
@@ -198,6 +200,8 @@ module.exports = {
         names: {
             kills: "Le plus de kills",
             deaths: "Le plus de morts",
+            timeDead: "Le plus de temps passé mort",
+            questionPings: "Le plus de pings « ? »",
             bestScore: "Meilleure note",
             worstScore: "Pire note",
             damage: "Le plus de dégâts",
@@ -209,6 +213,8 @@ module.exports = {
         values: {
             kills: "{value} kills",
             deaths: "{value} morts",
+            timeDead: "{value} min {seconds}",
+            questionPings: "{value} pings « ? »",
             bestScore: "{value}/100",
             worstScore: "{value}/100",
             damage: "{value} dégâts",
