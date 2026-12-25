@@ -590,19 +590,6 @@ module.exports = {
         },
     },
 
-    podium: {
-        title: "👑 PODIUM DE LA SEMAINE",
-        buttons: { bestGame: "Meilleure game", worstGame: "Pire game", deaths: "Le plus de morts" },
-        mvp: "👑 **MVP :** {player}, note moyenne {score}/100 sur {count} games",
-        bestGame: "🚀 **Meilleure game :** {player}, {game} ({score}/100)",
-        worstGame: "🗑️ **Pire game :** {player}, {game} ({score}/100)",
-        climb: "📈 **Plus grosse montée :** {player}, +{lp} LP{rank}",
-        fall: "📉 **Plus grosse chute :** {player}, -{lp} LP{rank}",
-        deaths: "💀 **Le plus de morts :** {player}, {game}",
-        duo: "🤝 **Meilleur duo :** {players}, {wins}W • {losses}L",
-        mostGames: ({ player, count }) => `🎮 **No-life de la semaine :** ${player}, ${count} ${plural(count, "game", "games")}`,
-    },
-
     recap: {
         title: "🏆 RÉCAP HEBDOMADAIRE",
         week: "📅 **Semaine du {start} au {end}**",

@@ -29,7 +29,6 @@
 - 📜 **Match history** — last N ranked games (1-25) for any tracked player, via `/history` or the `/stats` button
 - 📈 **LP progression graph** — visual chart of LP gains and losses over time
 - 🏆 **Weekly recap** — automated summary posted every **Friday at 6:00 PM (Paris time)**, with each player's rating and its weekly evolution
-- 👑 **Weekly podium** — posted above the recap: MVP, best and worst game, biggest climb and fall, most deaths, best duo, most games
 - 🎆 **Year in review** — posted automatically on **December 31st at 6:00 PM (Paris time)**: server totals, one title per player, and a button per player opening their poster of the year
 - 🏅 **Server records** — `/records` lists the all-time records (kills, deaths, ratings, damage, streaks...), and the bot announces it when one is broken
 - ➕ **Player management** — add, remove and list tracked accounts per server

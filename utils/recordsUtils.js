@@ -295,8 +295,6 @@ module.exports = {
     getGuildGames,
     isLongEnough,
     getRuns,
-    formatGame,
-    buildGameButtons,
     buildRecordsMessage,
     buildRecordsCards,
     buildBrokenRecordsMessage,

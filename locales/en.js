@@ -589,19 +589,6 @@ module.exports = {
         },
     },
 
-    podium: {
-        title: "👑 PODIUM OF THE WEEK",
-        buttons: { bestGame: "Best game", worstGame: "Worst game", deaths: "Most deaths" },
-        mvp: "👑 **MVP:** {player}, average rating {score}/100 over {count} games",
-        bestGame: "🚀 **Best game:** {player}, {game} ({score}/100)",
-        worstGame: "🗑️ **Worst game:** {player}, {game} ({score}/100)",
-        climb: "📈 **Biggest climb:** {player}, +{lp} LP{rank}",
-        fall: "📉 **Biggest fall:** {player}, -{lp} LP{rank}",
-        deaths: "💀 **Most deaths:** {player}, {game}",
-        duo: "🤝 **Best duo:** {players}, {wins}W • {losses}L",
-        mostGames: ({ player, count }) => `🎮 **No-life of the week:** ${player}, ${count} ${plural(count, "game", "games")}`,
-    },
-
     recap: {
         title: "🏆 WEEKLY RECAP",
         week: "📅 **Week of {start} to {end}**",
