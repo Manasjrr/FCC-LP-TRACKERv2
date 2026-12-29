@@ -4,7 +4,7 @@ const { getRankOrder } = require("./rankUtils");
 const {
     TITLE, MEDIUM, COLORS, PAD,
     drawText, drawParts, drawSplash, drawFace, drawGuildName, shade, withShadow, loadSplashes,
-    formatPlayerLp, formatSince, lpColor, rankParts, peakParts,
+    formatPlayerLp, formatSince, lpColor, rankParts,
 } = require("./yearImages");
 
 // ─── Classement final d'une saison ────────────────────────────────────────────
@@ -17,6 +17,15 @@ const LIST_Y = 60;
 const FACE = 76;
 
 const scoreOf = ({ current }) => getRankOrder(current.rank, current.lp).totalScore;
+
+// D'où partent les LP affichés : rang final de la saison d'avant, sinon premier rang connu
+function startParts({ start, lpSeason, lpEstimated }, tr) {
+    if (!start) return [];
+    const [before, after] = (lpSeason ? tr("season.previous", { season: lpSeason, rank: "|" }) : tr("season.start", { rank: "|" })).split("|");
+    // Départ estimé : le rang seul, les LP seraient trop précis
+    const rank = lpEstimated ? [["≈ ", COLORS.soft], rankParts(start)[0]] : rankParts(start, COLORS.soft);
+    return [[before, COLORS.soft], ...rank, [after, COLORS.soft]];
+}
 
 // players : stats de getYearStats, tous classés
 async function buildSeasonImage({ players, guildName, season, tr }) {
@@ -68,7 +77,7 @@ async function buildSeasonImage({ players, guildName, season, tr }) {
         }
         const nameWidth = drawText(ctx, player.name, x, middle - 5, { size: 36, family: TITLE, maxWidth: maxWidth * 0.56, minSize: 24 });
         drawParts(ctx, rankParts(player.current), x + nameWidth + 16, middle - 5, { size: 30, family: MEDIUM, maxWidth: maxWidth - nameWidth - 16, minSize: 20 });
-        drawParts(ctx, peakParts(player, tr, "season.atPeak"), x, middle + 31, { size: 27, maxWidth, minSize: 20 });
+        drawParts(ctx, startParts(player, tr), x, middle + 31, { size: 27, maxWidth, minSize: 20 });
     });
     drawText(ctx, formatSince(players, tr), LIST_X, H - 26, { size: 22, color: COLORS.muted, maxWidth: LIST_W, minSize: 18 });
     return canvas.toBuffer("image/png");

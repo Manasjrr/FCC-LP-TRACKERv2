@@ -550,7 +550,8 @@ module.exports = {
         messageTitle: "🏁 Fin de la saison {season}",
         messageText: "Voici le classement final du serveur. Tout le monde repart de zéro pour la saison {next}.",
         first: "Premier du serveur",
-        atPeak: "Son meilleur rang de la saison",
+        previous: "Saison {season} : {rank}",
+        start: "Premier rang : {rank}",
     },
 
     // ─── Bilan de l'année (31 décembre) ───────────────────────────────────────

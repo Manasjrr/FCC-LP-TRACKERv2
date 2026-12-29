@@ -549,7 +549,8 @@ module.exports = {
         messageTitle: "🏁 End of season {season}",
         messageText: "Here is the server's final ranking. Everyone starts over for season {next}.",
         first: "First on the server",
-        atPeak: "Best rank of the season",
+        previous: "Season {season}: {rank}",
+        start: "First rank: {rank}",
     },
 
     // ─── Year in review (December 31st) ───────────────────────────────────────
