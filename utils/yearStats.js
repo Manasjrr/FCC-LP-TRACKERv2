@@ -2,6 +2,7 @@ const { getGuildGames, isLongEnough, getRuns } = require("./recordsUtils");
 const { getChampionName, getChampionKey } = require("./championUtils");
 const { getRankOrder } = require("./rankUtils");
 const { estimateSeasonStart } = require("./lpEstimate");
+const { getSeason } = require("./seasons");
 
 // ─── Stats du bilan de l'année ────────────────────────────────────────────────
 // Tout vient de match_history (SoloQ), joueurs suivis en ce moment sur le serveur.
@@ -63,10 +64,12 @@ function buildPlayerStats(games, { season, from, to, rank }) {
     }
 
     // Rang : départ, pic, actuel
-    const last = games.filter((g) => isRanked(g.rank_after)).at(-1);
+    // (games de cette saison seulement : début janvier, la précédente n'est pas finie)
+    const seasonGames = games.filter((g) => g.game_creation >= (getSeason(season)?.start ?? from));
+    const last = seasonGames.filter((g) => isRanked(g.rank_after)).at(-1);
     const current = rank ?? (last ? { rank: last.rank_after, lp: last.lp_after ?? 0 } : null);
-    const peakGame = maxBy(games.filter((g) => isRanked(g.rank_after)), (g) => getRankOrder(g.rank_after, g.lp_after ?? 0).totalScore);
-    const first = games.find((g) => isRanked(g.rank_before));
+    const peakGame = maxBy(seasonGames.filter((g) => isRanked(g.rank_after)), (g) => getRankOrder(g.rank_after, g.lp_after ?? 0).totalScore);
+    const first = seasonGames.find((g) => isRanked(g.rank_before));
     // Rang de départ : celui de la fin de la saison d'avant. Pas classé alors : le premier
     // de l'année, estimé si le bot ne suivait pas encore le joueur
     const lastSeason = global.db.prepare("SELECT rank, lp FROM season_ranks WHERE player_id = ? AND season = ?").get(id, season - 1);
@@ -124,10 +127,10 @@ function buildPlayerStats(games, { season, from, to, rank }) {
 }
 
 // → [stats] triées par nombre de games
-// until : fin de la période (envoi du bilan) · ranks : { [playerId]: { rank, lp } }
-function getYearStats(guildId, year, { until, ranks = {} } = {}) {
+// until : fin de la période (envoi du bilan) · end : fin de la saison, si elle déborde sur janvier · ranks : { [playerId]: { rank, lp } }
+function getYearStats(guildId, year, { until, end, ranks = {} } = {}) {
     const from = yearStart(year);
-    const to = Math.min(yearStart(year + 1) - 1, until ?? Infinity);
+    const to = end ?? Math.min(yearStart(year + 1) - 1, until ?? Infinity);
 
     const byPlayer = new Map();
     for (const game of getGuildGames(guildId, { from, to })) {

@@ -30,6 +30,7 @@
 - 📈 **LP progression graph** — visual chart of LP gains and losses over time
 - 🏆 **Weekly recap** — automated summary posted every **Friday at 6:00 PM (Paris time)**, with each player's rating and its weekly evolution
 - 🎆 **Year in review** — posted automatically on **December 31st at 6:00 PM (Paris time)**: server totals, one title per player, and a button per player opening their poster of the year
+- 🏁 **Season change** — final ranks saved, everyone reset, final server ranking posted the next day at 6:00 PM (season dates in `utils/seasons.js`)
 - 🏅 **Server records** — `/records` lists the all-time records (kills, deaths, ratings, damage, streaks...), and the bot announces it when one is broken
 - ➕ **Player management** — add, remove and list tracked accounts per server
 - 🌐 **Multilingual** — English by default on every new server, switch to French (or any added language) with `/language` (see [Languages](#languages))
@@ -268,6 +269,7 @@ FCC-LP-TRACKERv2/
 │   ├── matchService.js       # Match processing (LP calc, remake detection, stats, timeline, Riot ID sync)
 │   ├── monitoringService.js  # Main loop — per-player schedule (in game / active / inactive), new matches,
 │   │                         # (grouped) notifications, API outage alert, hourly heartbeat
+│   ├── seasonService.js      # Season change: final ranks, reset, final ranking message
 │   └── riotApiService.js     # Riot API wrapper (retry, rate limit handling, call counting, endpoints)
 │
 └── utils/
@@ -282,6 +284,8 @@ FCC-LP-TRACKERv2/
     ├── thumbnailUtils.js   # Notification thumbnails (bot lane duo, group mosaic / animated GIF)
     ├── scoreboardUtils.js  # Scoreboard image of a game ("Detailed stats")
     ├── lpGraph.js          # LP graph (Canvas)
+    ├── seasons.js          # Ranked season dates: add a line before each new season
+    ├── seasonImage.js      # Final ranking image of a season
     ├── lpEstimate.js       # Season start rank estimated for games played before tracking
     ├── fonts.js            # Registers the bundled font before any image is drawn
     ├── weeklyRecap.js      # Weekly recap builder and sender

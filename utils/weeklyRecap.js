@@ -4,6 +4,7 @@ const logger = require('./loggers');
 const { computePlayerRating } = require('./ratingUtils');
 const { getTranslator } = require('./i18n');
 const { findRecapChannel } = require('./recapChannel');
+const { seasonAt } = require('./seasons');
 
 // ─── Note de la semaine d'un joueur ───────────────────────────────────────────
 // Note en fin de semaine + évolution depuis le début de la semaine
@@ -54,6 +55,33 @@ function getPlayerWeeklyStats(player, weekStart, weekEnd) {
         player.id, startMs, endMs,   // week_end_lp
         player.id, startMs, endMs    // WHERE principal
     );
+}
+
+// ─── Rangs de la semaine quand une saison commence ───────────────────────────
+// Départ et arrivée pris dans la même saison : la remise à zéro n'est pas une perte
+// de LP. Après le placement, le départ est le premier rang obtenu.
+function getSeasonWeekRanks(player, stats, weekStart, weekEnd) {
+    const ranked = (rank) => getRankOrder(rank).order > 0;
+    const games = global.db.prepare(`
+        SELECT rank_before, lp_before, rank_after, lp_after, game_creation AS t FROM match_history
+        WHERE player_id = ? AND is_remake = 0 AND game_creation BETWEEN ? AND ? ORDER BY game_creation
+    `).all(player.id, weekStart.getTime(), weekEnd.getTime()).filter((g) => ranked(g.rank_after));
+    if (!games.length) return stats;
+
+    const last = games.at(-1);
+    const season = seasonAt(last.t);
+    const crossed = seasonAt(weekStart.getTime()).id !== seasonAt(weekEnd.getTime()).id;
+    if (!crossed && (season.placements !== 1 || ranked(stats.week_start_rank))) return stats;
+
+    const first = games.find((g) => g.t >= season.start);
+    const known = ranked(first.rank_before);
+    return {
+        ...stats,
+        week_start_rank: known ? first.rank_before : first.rank_after,
+        week_start_lp: known ? first.lp_before : first.lp_after,
+        week_end_rank: last.rank_after,
+        week_end_lp: last.lp_after,
+    };
 }
 
 // ─── Champion le plus joué ────────────────────────────────────────────────────
@@ -114,9 +142,10 @@ async function generateRecapForGuild(guildId, weekStart, weekEnd) {
 
     for (const player of players) {
         try {
-            const weekStats = getPlayerWeeklyStats(player, weekStart, weekEnd);
+            const rawStats = getPlayerWeeklyStats(player, weekStart, weekEnd);
 
-            if (!weekStats || weekStats.total_games < 1) continue;
+            if (!rawStats || rawStats.total_games < 1) continue;
+            const weekStats = getSeasonWeekRanks(player, rawStats, weekStart, weekEnd);
 
             // calcul de LP net impossible / faux (delta artificiel énorme)
             const isUnranked = (rank) =>

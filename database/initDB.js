@@ -110,14 +110,16 @@ function initDB(db) {
         ON match_history (match_id)`).run();
 
     // ── Rang final de chaque saison ───────────────────────────────────────────
-    // Départ du bilan de l'année suivante. Rempli par scripts/setSeasonRank.js
-    // (Riot ne donne pas les anciens rangs)
+    // Départ du bilan de l'année suivante. Rempli par services/seasonService.js
+    // à chaque changement de saison, ou à la main par scripts/setSeasonRank.js
+    // games : compteur de Riot, qui repart de zéro à la saison suivante
     db.prepare(`
         CREATE TABLE IF NOT EXISTS season_ranks (
             player_id INTEGER,
             season    INTEGER,
             rank      TEXT NOT NULL,
             lp        INTEGER NOT NULL,
+            games     INTEGER,
             PRIMARY KEY (player_id, season),
             FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE
         )
@@ -301,6 +303,27 @@ function runMigrations(db) {
             sent_at  INTEGER NOT NULL,
             ranks    TEXT    NOT NULL,
             PRIMARY KEY (guild_id, year)
+        )
+    `).run();
+
+    // Migration 11 — Changement de saison
+    // players.season : saison de last_rank · players.soloq_games : compteur de Riot au dernier relevé
+    const hasColumn = (table, name) => db.prepare(`
+        SELECT COUNT(*) as count FROM pragma_table_info(?) WHERE name = ?
+    `).get(table, name).count > 0;
+
+    if (!hasColumn("season_ranks", "games")) db.prepare(`ALTER TABLE season_ranks ADD COLUMN games INTEGER`).run();
+    if (!hasColumn("players", "soloq_games")) db.prepare(`ALTER TABLE players ADD COLUMN soloq_games INTEGER`).run();
+    if (!hasColumn("players", "season")) {
+        db.prepare(`ALTER TABLE players ADD COLUMN season INTEGER DEFAULT 2026`).run();
+        logger.info("DB", "Migration : saisons ajoutées à players");
+    }
+    db.prepare(`
+        CREATE TABLE IF NOT EXISTS season_recaps (
+            guild_id TEXT    NOT NULL,
+            season   INTEGER NOT NULL,
+            sent_at  INTEGER NOT NULL,
+            PRIMARY KEY (guild_id, season)
         )
     `).run();
 }

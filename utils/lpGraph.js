@@ -2,6 +2,7 @@ const { createCanvas } = require("canvas");
 require("./fonts"); // polices embarquées, avant tout canvas
 const { getChampionKey } = require("./championUtils");
 const { getRankOrder } = require("./rankUtils");
+const { seasonAt } = require("./seasons");
 const { getTranslatorForLanguage, DEFAULT_LANGUAGE } = require("./i18n");
 const {
     TITLE, TEXT, MEDIUM, COLORS, RANK_COLORS, PAD,
@@ -28,10 +29,13 @@ const isRanked = (rank) => getRankOrder(rank).order > 0;
 const scoreOf = (rank, lp) => getRankOrder(rank, lp ?? 0).totalScore;
 const tierBase = (order) => order * 400 + 100; // score de la division IV à 0 LP
 
-// LP connus seulement, sans remake
+// LP connus seulement, sans remake. Saison de la dernière game : les rangs repartent
+// de zéro à chaque saison, les mélanger écraserait la courbe
 function fetchGames(playerId, limit) {
     if (!global.db) throw new Error("global.db non initialisé");
-    const where = "player_id = ? AND is_remake = 0 AND lp_change IS NOT NULL";
+    const known = "player_id = ? AND is_remake = 0 AND lp_change IS NOT NULL";
+    const latest = global.db.prepare(`SELECT MAX(game_creation) AS t FROM match_history WHERE ${known}`).get(playerId).t;
+    const where = `${known} AND game_creation >= ${latest ? seasonAt(latest).start : 0}`;
     return {
         games: global.db.prepare(`
             SELECT rank_before, lp_before, rank_after, lp_after, win, lp_change, champion_name, game_creation AS t
@@ -68,6 +72,8 @@ function findJump(states, times) {
         const [from, to] = [states[i - 1], states[i]];
         const diff = to.score - from.score;
         if (Math.abs(diff) < BIG_JUMP || Math.abs(diff) <= Math.abs(jump?.diff ?? 0)) continue;
+        // Début de saison accéléré : une victoire peut rapporter plus de 100 LP
+        if (diff > 0 && !to.between && seasonAt(to.t).placements === 1) continue;
         const before = times.filter((t) => t < to.t - 1).at(-1) ?? from.t;
         jump = { from, to, diff, inactivity: diff < 0 && !!to.between, days: Math.floor((to.t - before) / DAY) };
     }

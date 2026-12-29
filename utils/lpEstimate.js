@@ -1,13 +1,14 @@
 const { getRankOrder } = require("./rankUtils");
 const { applyLpChange } = require("../services/matchService");
+const { getSeason } = require("./seasons");
 
 // ─── LP des games d'avant le suivi (saison 2026) ──────────────────────────────
 // Riot ne garde pas les LP passés : le rang d'après les placements est retrouvé à
 // rebours, depuis le premier rang connu. Une victoire rapporte 20 + d et une défaite
 // coûte 20 - d ; d vaut 10 en début de saison (+30 / -10) puis retombe vers 0.
 // Réglages tirés des games suivies : erreur moyenne d'environ 65 LP par joueur.
-const SEASON_START = Date.UTC(2026, 0, 8, 11); // remise à zéro des rangs
-const PLACEMENTS = 5; // aucun LP
+const { start: SEASON_START, placements: PLACEMENTS } = getSeason(2026); // aucun LP en placement
+const SEASON_END = getSeason(2027).start;
 const HIGH = 10;
 const LOW = -0.8;
 const FADE = 28; // games
@@ -49,7 +50,7 @@ function estimateGain(old, known) {
 // games : celles du joueur dans l'ordre, sans remake
 // → rang après les placements { rank, lp }, ou null s'il n'y a rien à estimer
 function estimateSeasonStart(games) {
-    const season = games.filter((g) => g.game_creation >= SEASON_START);
+    const season = games.filter((g) => g.game_creation >= SEASON_START && g.game_creation < SEASON_END);
     const old = season.filter((g) => g.lp_change == null);
     const known = season.filter((g) => g.lp_change != null && isRanked(g.rank_before));
     if (old.length <= PLACEMENTS || !known.length) return null;

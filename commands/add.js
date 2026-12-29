@@ -1,7 +1,12 @@
 const { SlashCommandBuilder, EmbedBuilder } = require("discord.js");
-const { getAccountByRiotId, getRecentMatchIds, getRankedDataByPuuid } = require("../services/riotApiService");
+const { getAccountByRiotId, getRecentMatchIds, getRankedDataByPuuid, getMatch } = require("../services/riotApiService");
 const { DEFAULT_LANGUAGE, t, getTranslator } = require("../utils/i18n");
+const { seasonAt } = require("../utils/seasons");
 const logger = require("../utils/loggers");
+
+// Début de saison : Riot peut encore donner le rang de la précédente à un joueur
+// qui n'a pas rejoué
+const SEASON_CHECK = 30 * 24 * 60 * 60 * 1000;
 
 module.exports = {
     data: new SlashCommandBuilder()
@@ -94,7 +99,12 @@ module.exports = {
                 ]);
 
                 const lastMatchId = matchIds[0] ?? null;
-                const soloQueueEntry = rankedData.find(e => e.queueType === "RANKED_SOLO_5x5") ?? null;
+                let soloQueueEntry = rankedData.find(e => e.queueType === "RANKED_SOLO_5x5") ?? null;
+                const season = seasonAt(Date.now());
+                if (soloQueueEntry && Date.now() - season.start < SEASON_CHECK) {
+                    const lastGame = lastMatchId ? (await getMatch(lastMatchId)).info.gameCreation : 0;
+                    if (lastGame < season.start) soloQueueEntry = null;
+                }
                 currentRank = soloQueueEntry ? `${soloQueueEntry.tier} ${soloQueueEntry.rank}` : "UNRANKED";
                 currentLP = soloQueueEntry?.leaguePoints ?? 0;
 
@@ -114,8 +124,8 @@ module.exports = {
                     INSERT INTO players (
                         user_id, guild_id, channel_id,
                         riot_id, puuid,
-                        last_match_id, last_lp, last_rank
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        last_match_id, last_lp, last_rank, season
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 `).run(
                     interaction.user.id,
                     interaction.guildId,
@@ -124,7 +134,8 @@ module.exports = {
                     puuid,
                     lastMatchId,
                     currentLP,
-                    currentRank
+                    currentRank,
+                    season.id
                 );
 
                 playerId = result.lastInsertRowid;

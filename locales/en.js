@@ -506,6 +506,8 @@ module.exports = {
         teamVictory: "🟢 Victory",
         teamDefeat: "🔴 Defeat",
         teamRemake: "⚪ Remake",
+        placement: "Placement",
+        lpUnknown: "LP not known yet",
         promotion: "📈 PROMOTION!",
         demotion: "📉 DEMOTION",
         rankChanged: "**{riotId}** changed rank!",
@@ -541,6 +543,15 @@ module.exports = {
     },
 
     // ─── Weekly recap ─────────────────────────────────────────────────────────
+    // ─── End of season ranking ────────────────────────────────────────────────
+    season: {
+        title: "{season} final ranking",
+        messageTitle: "🏁 End of season {season}",
+        messageText: "Here is the server's final ranking. Everyone starts over for season {next}.",
+        first: "First on the server",
+        atPeak: "Best rank of the season",
+    },
+
     // ─── Year in review (December 31st) ───────────────────────────────────────
     year: {
         title: "{year} in review",

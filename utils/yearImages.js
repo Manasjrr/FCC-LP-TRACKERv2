@@ -159,9 +159,9 @@ function progressParts({ start, current, lpEstimated }) {
 }
 
 // Pic de l'année, sauf si le rang actuel est déjà le meilleur
-function peakParts({ current, peak }, tr) {
+function peakParts({ current, peak }, tr, atPeak = "year.atPeak") {
     const score = (r) => getRankOrder(r.rank, r.lp).totalScore;
-    if (!peak || score(peak) <= score(current)) return [[tr("year.atPeak"), COLORS.soft]];
+    if (!peak || score(peak) <= score(current)) return [[tr(atPeak), COLORS.soft]];
     const [before, after] = tr("year.peak", { rank: "|", date: formatDay(peak.date, tr) }).split("|");
     return [[before, COLORS.soft], ...rankParts(peak, COLORS.soft), [after, COLORS.soft]];
 }
@@ -346,7 +346,8 @@ async function buildPosterImage({ player, guildName, year, tr }) {
 
 module.exports = {
     buildServerImage, buildPosterImage, byLpDiff,
-    // Repris par le graphique LP (lpGraph.js)
+    // Repris par le graphique LP (lpGraph.js) et le classement de fin de saison (seasonImage.js)
     TITLE, TEXT, MEDIUM, COLORS, RANK_COLORS, PAD,
     veil, drawText, drawParts, drawSplash, shade, withShadow, loadSplash, formatLpDiff, lpColor, rankParts,
+    drawFace, drawGuildName, loadSplashes, formatPlayerLp, formatSince, peakParts,
 };

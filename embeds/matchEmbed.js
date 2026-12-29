@@ -48,6 +48,12 @@ function getResultTitle(isRemake, win, tr) {
     return tr(isRemake ? "match.remake" : win ? "match.victory" : "match.defeat");
 }
 
+// LP inconnus : game de placement, ou rang pas encore donné par Riot
+function getLpText({ finalLpChange, currentRank }, tr) {
+    if (finalLpChange == null) return tr(currentRank === "UNRANKED" ? "match.lpUnknown" : "match.placement");
+    return finalLpChange >= 0 ? `+${finalLpChange} LP` : `${finalLpChange} LP`;
+}
+
 // ─── Notification d'un match ─────────────────────────────────────────────────
 // entry  = { player, result, positionBefore, positionAfter }
 //          (result = valeur de retour de processNewMatch)
@@ -57,8 +63,8 @@ function buildMatchNotifEmbed(entry, match, matchId, patchVersion, tr) {
     const { participant, currentRank, currentLP, finalLpChange, oldRank, isRemake } = result;
 
     const clickablePlayerName = `[**${player.riot_id}**](${getDpmUrl(player.riot_id)})`;
-    const lpChangeText = finalLpChange >= 0 ? `+${finalLpChange} LP` : `${finalLpChange} LP`;
-    const rankChange = oldRank && oldRank !== currentRank
+    const lpChangeText = getLpText(result, tr);
+    const rankChange = finalLpChange != null && oldRank && oldRank !== currentRank
         ? `\n🏆 **${oldRank}** → **${currentRank}**`
         : "";
 
@@ -139,8 +145,8 @@ function buildDuoPlayerBlock(entry, tr) {
     const role = participant.teamPosition;
     const { kills, deaths, assists } = participant;
     const kdaRatio = deaths === 0 ? "Perfect" : ((kills + assists) / deaths).toFixed(1);
-    const lpText = finalLpChange >= 0 ? `+${finalLpChange} LP` : `${finalLpChange} LP`;
-    const lpEmoji = finalLpChange >= 0 ? "📈" : "📉";
+    const lpText = getLpText(result, tr);
+    const lpEmoji = finalLpChange == null ? "🎯" : finalLpChange >= 0 ? "📈" : "📉";
 
     const header = `${ROLE_EMOJIS[role] ?? "❓"} **[${player.riot_id}](${getDpmUrl(player.riot_id)})**`;
 
@@ -156,7 +162,7 @@ function buildDuoPlayerBlock(entry, tr) {
         lines.push(`${lpEmoji} **${lpText}**`);
         lines.push(`${getRankEmoji(currentRank)} ${currentRank} · ${currentLP} LP`);
     }
-    if (oldRank && oldRank !== currentRank) {
+    if (finalLpChange != null && oldRank && oldRank !== currentRank) {
         lines.push(`🏆 ${oldRank} → **${currentRank}**`);
     }
     if (positionBefore && positionAfter && positionBefore.total > 0 && positionBefore.position !== positionAfter.position) {

@@ -11,6 +11,8 @@ const { processNewMatch, planCatchUp, fetchAndCacheTimeline, retryMissingTimelin
 const { isSameTeamGroup, sortEntriesByRole, buildMatchNotifEmbed, buildGroupMatchNotifEmbed, buildFlexMatchEmbed, buildStatsButtonRows, buildRankChangeEmbed, buildRiotIdChangeEmbed } = require("../embeds/matchEmbed");
 const { getServerPosition } = require("../utils/playerUtils");
 const { computeGameScore } = require("../utils/ratingUtils");
+const { getRankOrder } = require("../utils/rankUtils");
+const { seasonAt } = require("../utils/seasons");
 const { getTranslator, t, DEFAULT_LANGUAGE } = require("../utils/i18n");
 const logger = require("../utils/loggers");
 
@@ -39,6 +41,13 @@ async function sendRankChangeNotification(player, oldRank, newRank, oldLP, newLP
     const embed = buildRankChangeEmbed(player, oldRank, newRank, oldLP, newLP, getTranslator(channel.guildId));
     await channel.send({ embeds: [embed] });
     logger.info("MONITOR", `Changement de rang envoyé pour ${player.riot_id} : ${oldRank} → ${newRank}`, { guild: channel.guildId });
+}
+
+// Pas d'annonce sans LP connus (placement). Saison « tierOnly » : seulement d'un
+// palier à l'autre, les divisions défilent trop vite
+function isRankChangeAnnounced({ oldRank, currentRank, finalLpChange, match }) {
+    if (!oldRank || oldRank === currentRank || finalLpChange == null) return false;
+    return !seasonAt(match.info.gameCreation).tierOnly || getRankOrder(oldRank).order !== getRankOrder(currentRank).order;
 }
 
 // ─── Annonce des records du serveur battus par une game ──────────────────────
@@ -655,7 +664,7 @@ async function sendPendingNotifications(client, pendingNotifications) {
             });
 
             for (const { player, result } of entries) {
-                if (result.oldRank && result.oldRank !== result.currentRank) {
+                if (isRankChangeAnnounced(result)) {
                     await sendRankChangeNotification(
                         player,
                         result.oldRank,
